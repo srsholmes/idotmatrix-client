@@ -2,6 +2,7 @@ mod cli;
 mod imaging;
 mod output;
 mod protocol;
+mod stream;
 mod transport;
 
 use base64::Engine;
@@ -152,6 +153,26 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             safe_disconnect(&mut t).await;
             Ok(())
         }
+        Commands::Stream { size, delay_ms, batch, no_diy, rawvideo, fps } => {
+            let opts = StreamOpts {
+                size: size as u32,
+                delay_ms,
+                batch: batch.clamp(1, 50),
+                fps: if fps > 0.0 { fps } else { 10.0 },
+            };
+            let mut t = connect(&cli.address, json).await?;
+            if !no_diy {
+                // DIY mode gives a blank canvas that accepts graffiti pixels.
+                t.write(&protocol::commands::image::set_image_mode(1), false).await?;
+            }
+            let result = if rawvideo {
+                cmd_stream_rawvideo(&t, &opts, json).await
+            } else {
+                cmd_stream_lines(&t, &opts, json).await
+            };
+            safe_disconnect(&mut t).await;
+            result
+        }
         Commands::Reset => {
             let mut t = connect(&cli.address, json).await?;
             for packet in common::reset() {
@@ -239,6 +260,173 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
 /// On macOS, btleplug's CoreBluetooth disconnect often produces a harmless
 /// event channel cleanup error. Since the command already succeeded, we
 /// don't want this to cause a JSON error that confuses the frontend.
+struct StreamOpts {
+    size: u32,
+    delay_ms: u64,
+    batch: usize,
+    fps: f64,
+}
+
+/// Send pixels as graffiti packets, `opts.batch` packets per BLE write.
+async fn send_pixels(
+    t: &BtleplugTransport,
+    pixels: &[(u8, u8, [u8; 3])],
+    opts: &StreamOpts,
+) -> Result<(), Box<dyn std::error::Error>> {
+    for group in pixels.chunks(opts.batch) {
+        let buf: Vec<u8> = group
+            .iter()
+            .flat_map(|&(x, y, [r, g, b])| graffiti::set_pixel(x, y, Color::new(r, g, b)))
+            .collect();
+        t.write_fast(&buf).await?;
+        if opts.delay_ms > 0 {
+            sleep(Duration::from_millis(opts.delay_ms)).await;
+        }
+    }
+    Ok(())
+}
+
+/// Text-command stream: one command per stdin line (see `stream` module docs).
+async fn cmd_stream_lines(
+    t: &BtleplugTransport,
+    opts: &StreamOpts,
+    json: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use std::io::BufRead;
+
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<String>(64);
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lock().lines() {
+            match line {
+                Ok(l) => {
+                    if tx.blocking_send(l).is_err() {
+                        break;
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+    });
+
+    eprintln!("[idm] streaming: reading commands from stdin (Ctrl-D to stop)");
+    let mut canvas = stream::Canvas::new(opts.size);
+    let mut sent_total = 0usize;
+    let mut line_no = 0usize;
+
+    while let Some(line) = rx.recv().await {
+        line_no += 1;
+        let cmd = match stream::parse_line(&line, opts.size) {
+            Ok(Some(c)) => c,
+            Ok(None) => continue,
+            Err(e) => {
+                // Bad lines are reported and skipped so a long stream keeps going.
+                eprintln!("[idm] line {}: {}", line_no, e);
+                if json {
+                    print_error(&format!("line {}: {}", line_no, e));
+                }
+                continue;
+            }
+        };
+        let to_send = match cmd {
+            stream::StreamCmd::Sleep(ms) => {
+                sleep(Duration::from_millis(ms)).await;
+                continue;
+            }
+            stream::StreamCmd::Fill([r, g, b]) => {
+                t.write_fast(&fullscreen_color::set_fullscreen_color(Color::new(r, g, b)))
+                    .await?;
+                canvas.fill([r, g, b]);
+                continue;
+            }
+            stream::StreamCmd::Pixels(px) => canvas.diff_pixels(&px),
+            stream::StreamCmd::Raw(rgb) => canvas.diff_frame(&rgb),
+            stream::StreamCmd::Frame(path) => match stream::load_frame(&path, opts.size) {
+                Ok(rgb) => canvas.diff_frame(&rgb),
+                Err(e) => {
+                    eprintln!("[idm] line {}: {}", line_no, e);
+                    if json {
+                        print_error(&format!("line {}: {}", line_no, e));
+                    }
+                    continue;
+                }
+            },
+        };
+        send_pixels(t, &to_send, opts).await?;
+        sent_total += to_send.len();
+    }
+
+    msg(json, &format!("Stream ended: {} pixels sent", sent_total));
+    Ok(())
+}
+
+/// Raw rgb24 video stream from stdin. A reader thread keeps only the newest
+/// frame, so when BLE can't keep up, frames are dropped instead of lagging.
+async fn cmd_stream_rawvideo(
+    t: &BtleplugTransport,
+    opts: &StreamOpts,
+    json: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use std::io::Read;
+
+    let frame_len = (opts.size * opts.size * 3) as usize;
+    let (tx, mut rx) = tokio::sync::watch::channel::<Option<Vec<u8>>>(None);
+    std::thread::spawn(move || {
+        let mut stdin = std::io::stdin().lock();
+        loop {
+            let mut buf = vec![0u8; frame_len];
+            if stdin.read_exact(&mut buf).is_err() {
+                break; // EOF or partial trailing frame
+            }
+            if tx.send(Some(buf)).is_err() {
+                break;
+            }
+        }
+        // Dropping tx ends the stream.
+    });
+
+    eprintln!(
+        "[idm] streaming rawvideo: {}x{} rgb24 at up to {} fps (Ctrl-C to stop)",
+        opts.size, opts.size, opts.fps
+    );
+    let frame_interval = Duration::from_secs_f64(1.0 / opts.fps);
+    let mut canvas = stream::Canvas::new(opts.size);
+    let (mut shown, mut sent_total) = (0usize, 0usize);
+    let started = tokio::time::Instant::now();
+
+    while rx.changed().await.is_ok() {
+        let tick = tokio::time::Instant::now();
+        let frame = match rx.borrow_and_update().clone() {
+            Some(f) => f,
+            None => continue,
+        };
+        let changed = canvas.diff_frame(&frame);
+        send_pixels(t, &changed, opts).await?;
+        shown += 1;
+        sent_total += changed.len();
+        eprintln!(
+            "[idm] frame {}: {} pixels in {} ms",
+            shown,
+            changed.len(),
+            tick.elapsed().as_millis()
+        );
+        if let Some(rest) = frame_interval.checked_sub(tick.elapsed()) {
+            sleep(rest).await;
+        }
+    }
+
+    let secs = started.elapsed().as_secs_f64();
+    msg(
+        json,
+        &format!(
+            "Stream ended: {} frames shown, {} pixels sent, {:.1} fps",
+            shown,
+            sent_total,
+            shown as f64 / secs.max(0.001)
+        ),
+    );
+    Ok(())
+}
+
 async fn safe_disconnect(transport: &mut BtleplugTransport) {
     if let Err(e) = transport.disconnect().await {
         eprintln!("[idm] disconnect warning (harmless): {}", e);

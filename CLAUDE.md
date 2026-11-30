@@ -23,7 +23,7 @@ npx tauri build                  # Build .app/.dmg
 # Rust CLI
 cd rust-cli
 cargo build --release            # Build optimized binary
-cargo test                       # Run all 35 tests
+cargo test                       # Run all 41 tests
 cargo run -- <args>              # Run CLI in dev mode
 cargo run -- --json <cmd>        # JSON output (sidecar mode)
 ```
@@ -53,7 +53,7 @@ Minimal shell — just initializes plugins (shell, dialog, fs). No custom Rust c
 - `protocol/commands/` — Pure functions returning `Vec<u8>`, no I/O
 - `transport/ble.rs` — BtleplugTransport (scan, connect, write, disconnect)
 - `imaging/` — Image/GIF resize with NeuQuant quantization + gif crate
-- `cli/mod.rs` — clap derive definitions, 19 commands
+- `cli/mod.rs` — clap derive definitions, 20 commands
 - `output.rs` — JSON types (ScanOutput, SuccessOutput, PreviewOutput, ProgressOutput, ErrorOutput)
 - `main.rs` — Command dispatch, connect/disconnect lifecycle, `safe_disconnect()` ignores harmless macOS errors
 
@@ -92,5 +92,5 @@ Frontend passes `--json` on every call. Responses (one JSON object per stdout li
 | BLE | btleplug |
 | Image processing | image + color_quant + gif crates |
 | CLI parsing | clap (derive) |
-| Tests | cargo test (35 tests) |
+| Tests | cargo test (41 tests) |
 | Plugins | @tauri-apps/plugin-shell, plugin-dialog, plugin-fs |

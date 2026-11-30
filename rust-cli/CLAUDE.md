@@ -6,7 +6,7 @@ Rust CLI and Tauri sidecar binary for iDotMatrix LED displays.
 
 ```bash
 cargo build --release        # Build optimized binary (~3MB)
-cargo test                   # Run all 35 tests
+cargo test                   # Run all 41 tests
 cargo run -- <args>          # Run in dev mode
 cargo run -- --json <cmd>    # JSON output for sidecar use
 ```
@@ -15,9 +15,10 @@ cargo run -- --json <cmd>    # JSON output for sidecar use
 
 ```
 src/
-  main.rs               Command dispatch, connect/disconnect lifecycle
+  main.rs               Command dispatch, connect/disconnect lifecycle, stream loops
+  stream.rs             `stream` line protocol parser + Canvas diffing (pure)
   output.rs             JSON output types (Serialize structs + print helpers)
-  cli/mod.rs            clap derive definitions (19 commands)
+  cli/mod.rs            clap derive definitions (20 commands)
   protocol/
     commands/            Pure functions returning Vec<u8> — no I/O
       chronograph.rs, clock.rs, common.rs, countdown.rs,

@@ -94,6 +94,36 @@ pub enum Commands {
         hex: String,
     },
 
+    /// Stay connected and stream pixels/frames from stdin (see `idm stream --help`)
+    ///
+    /// Line mode (default), one command per line:
+    ///   px X Y RRGGBB [X Y RRGGBB ...] | fill RRGGBB | clear |
+    ///   frame PATH | raw HEX | sleep MS | # comment
+    ///
+    /// --rawvideo mode: stdin is raw rgb24 frames of SIZE*SIZE*3 bytes, e.g.
+    ///   ffmpeg -i in.mp4 -vf "scale=64:64,fps=10" -f rawvideo -pix_fmt rgb24 - | idm stream --rawvideo --fps 10
+    #[command(verbatim_doc_comment)]
+    Stream {
+        /// Display size (32 or 64)
+        #[arg(short, long, default_value_t = 64)]
+        size: u8,
+        /// Delay after each BLE write in milliseconds (raise if pixels get dropped)
+        #[arg(long, default_value_t = 10)]
+        delay_ms: u64,
+        /// Pixel packets per BLE write (1-50). Higher is much faster if the device accepts it
+        #[arg(long, default_value_t = 1)]
+        batch: usize,
+        /// Don't switch the device into DIY drawing mode first
+        #[arg(long)]
+        no_diy: bool,
+        /// Read raw rgb24 video frames from stdin instead of text commands
+        #[arg(long)]
+        rawvideo: bool,
+        /// Target frame rate for --rawvideo (frames are dropped when the link can't keep up)
+        #[arg(long, default_value_t = 10.0)]
+        fps: f64,
+    },
+
     /// Reset device to defaults
     Reset,
 
@@ -185,7 +215,7 @@ pub enum ImageAction {
         /// Image file path or URL
         source: String,
         /// Display size (32 or 64)
-        #[arg(short, long, default_value_t = 32)]
+        #[arg(short, long, default_value_t = 64)]
         size: u8,
         /// Skip resize, send raw
         #[arg(long)]
@@ -196,7 +226,7 @@ pub enum ImageAction {
         /// Image file path or URL
         source: String,
         /// Display size (32 or 64)
-        #[arg(short, long, default_value_t = 32)]
+        #[arg(short, long, default_value_t = 64)]
         size: u8,
         /// Output file path
         #[arg(short, long, default_value = "preview.png")]
@@ -211,7 +241,7 @@ pub enum GifAction {
         /// GIF file path or URL
         source: String,
         /// Display size (32 or 64)
-        #[arg(short, long, default_value_t = 32)]
+        #[arg(short, long, default_value_t = 64)]
         size: u8,
         /// Skip resize, send raw
         #[arg(long)]
@@ -222,7 +252,7 @@ pub enum GifAction {
         /// GIF file path or URL
         source: String,
         /// Display size (32 or 64)
-        #[arg(short, long, default_value_t = 32)]
+        #[arg(short, long, default_value_t = 64)]
         size: u8,
         /// Output file path
         #[arg(short, long, default_value = "preview.gif")]
@@ -258,7 +288,7 @@ pub enum CarouselAction {
         /// Image file paths or URLs (minimum 2)
         sources: Vec<String>,
         /// Display size (32 or 64)
-        #[arg(short, long, default_value_t = 32)]
+        #[arg(short, long, default_value_t = 64)]
         size: u8,
         /// Delay between frames in milliseconds
         #[arg(short, long, default_value_t = 3000)]

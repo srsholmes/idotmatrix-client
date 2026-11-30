@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::protocol::constants::{BLE_DELAY_MS, DEVICE_NAME_PREFIX, UUID_READ_DATA, UUID_WRITE_DATA};
 use crate::protocol::types::DiscoveredDevice;
 
-const CONNECT_TIMEOUT_MS: u64 = 15000;
+const CONNECT_TIMEOUT_MS: u64 = 30000;
 
 pub struct BtleplugTransport {
     peripheral: Option<Peripheral>,
@@ -194,6 +194,19 @@ impl BtleplugTransport {
         }
 
         sleep(Duration::from_millis(BLE_DELAY_MS)).await;
+        Ok(())
+    }
+
+    /// Single BLE write-without-response with no added delay. `data` must fit
+    /// in one ATT write (<= 509 bytes). Used by `stream`, which paces itself.
+    pub async fn write_fast(&self, data: &[u8]) -> Result<(), Box<dyn Error>> {
+        let peripheral = self.peripheral.as_ref().ok_or("Not connected")?;
+        let chars = peripheral.characteristics();
+        let write_char = chars
+            .iter()
+            .find(|c| c.uuid == self.write_uuid)
+            .ok_or("Write characteristic not found")?;
+        peripheral.write(write_char, data, WriteType::WithoutResponse).await?;
         Ok(())
     }
 

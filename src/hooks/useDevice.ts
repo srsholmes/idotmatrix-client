@@ -28,7 +28,7 @@ const DeviceContext = createContext<DeviceContextValue | null>(null);
 export function DeviceProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<DeviceState>({
     address: null,
-    size: 32,
+    size: 64,
     devices: [],
     busy: false,
   });
