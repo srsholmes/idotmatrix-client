@@ -125,6 +125,88 @@ idm --json image preview photo.jpg --size 64
 # {"preview":"R0lGODlh...","width":64,"height":64,"bytes":2797,"format":"gif"}
 ```
 
+## Scripts
+
+Helper scripts in `scripts/`. The stream scripts pipe into `idm stream`, which stays connected and sends only the pixels that change between frames. The examples assume `IDOTMATRIX_ADDRESS` is set (or add `-a IDM-XXXXXX`).
+
+| Script | What it does | Needs |
+|---|---|---|
+| `build-sidecar.sh` | Builds the Rust CLI and copies it to `src-tauri/binaries/` for the desktop app | Rust |
+| `stream-flurry.py` | Demo: random sparkles, then a bouncing rainbow comet | Python 3 |
+| `stream-christmas.py` | Christmas tree with falling snow, twinkling lights, "MERRY CHRISTMAS" and an "N DAYS TO GO" countdown. Streams live or writes a looping GIF | Python 3 (Pillow for `--gif` / `--png-dir`) |
+| `stream-video.sh` | Plays a video file by streaming frames through ffmpeg | ffmpeg |
+
+### stream-flurry.py
+
+```bash
+python3 scripts/stream-flurry.py | idm stream
+python3 scripts/stream-flurry.py --seconds 10 --fps 15 | idm stream --batch 20
+```
+
+Options: `--seconds` (length of each phase, default 20), `--fps` (default 10), `--size` (default 64).
+
+### stream-christmas.py
+
+<img src="./docs/christmas-frame.jpg" alt="64x64 iDotMatrix frame showing a Christmas tree with falling snow, MERRY CHRISTMAS across the top and 24 DAYS TO GO along the bottom" width="400">
+
+**Get the Merry Christmas countdown on your display**, from a fresh clone:
+
+```bash
+# 1. Build the CLI
+cd rust-cli && cargo build --release && cd ..
+
+# 2. Find your display and remember its name
+./rust-cli/target/release/idm scan --timeout 15000
+export IDOTMATRIX_ADDRESS=IDM-XXXXXX    # the name from the scan
+
+# 3a. Make today's GIF and upload it. The display plays it on its own, so you
+#     can disconnect. The countdown is fixed, so re-run this each day.
+pip install pillow
+python3 scripts/stream-christmas.py --gif xmas.gif
+./rust-cli/target/release/idm gif upload xmas.gif
+
+# 3b. Or stream it live and leave it running. The countdown rolls over at midnight.
+python3 scripts/stream-christmas.py | ./rust-cli/target/release/idm stream --batch 20
+```
+
+If the GIF won't play, it may be too big for the display's memory. Use a 32-frame loop instead: `--gif xmas.gif --loop 32 --flakes 20`. If streamed pixels look scrambled, drop `--batch 20`.
+
+More examples:
+
+```bash
+python3 scripts/stream-christmas.py --gif tree.gif --no-text          # plain tree, no captions
+python3 scripts/stream-christmas.py --gif xmas.gif --date 2026-12-25  # Christmas Day: "IT'S TODAY!"
+python3 scripts/stream-christmas.py --gif xmas.gif --flakes 45 --fps 6  # heavier, slower snow
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `--gif PATH` | | Write a looping GIF instead of streaming |
+| `--loop 32\|64` | `64` | Frames per loop. 32 makes a smaller GIF |
+| `--fps N` | `8` | Frame rate |
+| `--flakes N` | `28` | Number of snowflakes |
+| `--no-text` | | Plain tree with no captions |
+| `--date YYYY-MM-DD` | today | Pretend it's another day (e.g. `2026-12-25` shows "IT'S TODAY!") |
+| `--seconds N` / `--frames N` | forever | Stop streaming after N seconds / frames |
+| `--png-dir DIR` | | Also save each frame as an upscaled PNG for previewing |
+
+The GIFs in `examples/gifs/` show the plain tree with no captions, so they never go out of date. Upload them as-is.
+
+### stream-video.sh
+
+```bash
+./scripts/stream-video.sh VIDEO [FPS] [idm stream args...]
+./scripts/stream-video.sh clip.mp4 8 --batch 20
+```
+
+ffmpeg reads the video in real time, letterboxes it to 64x64 (set `IDM_SIZE=32` for 32x32 displays) and pipes raw rgb24 frames to `idm stream --rawvideo`. Frames are dropped when Bluetooth can't keep up, and `idm` logs how many pixels and milliseconds each frame took. Video with a still camera and flat colours streams best. For a short clip, converting it to a GIF and running `idm gif upload` gives smoother playback.
+
+### Tuning `idm stream`
+
+- `--batch N` (1-50): pixel packets per Bluetooth write. Higher is much faster. Drop back to 1 if pixels go missing or look scrambled.
+- `--delay-ms N` (default 10): pause after each write. Raise it if pixels are dropped.
+- `--no-diy`: don't switch the display into DIY drawing mode on connect.
+
 ## Desktop App (Tauri)
 
 A native desktop GUI built with Tauri v2, React, and Tailwind CSS. The Rust CLI runs as a sidecar binary.
@@ -191,7 +273,8 @@ src/                React frontend (Tauri app)
   hooks/            useDevice, useSidecar
   lib/              Sidecar wrapper, types, constants
 src-tauri/          Tauri backend
-scripts/            Build scripts
+scripts/            Sidecar build + pixel streaming scripts (see Scripts)
+examples/gifs/      Ready-to-upload example GIFs
 ```
 
 ## Credits
