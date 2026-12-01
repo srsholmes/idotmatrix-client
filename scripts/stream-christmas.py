@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Animated Christmas scene for `idm stream`: falling snow, a tree with
-twinkling lights and a pulsing star. No dependencies.
+twinkling lights, a pulsing star, "MERRY CHRISTMAS" across the top and a
+"N DAYS TO GO" countdown along the bottom. No dependencies.
 
     python3 scripts/stream-christmas.py | ./rust-cli/target/release/idm stream -a IDM-2E8006 --batch 20
 
@@ -10,8 +11,12 @@ first frame. Start-up sends ~700 pixels once; after that it's ~50-100 per frame.
 
 --png-dir DIR also saves each frame as a PNG (needs Pillow) for previewing.
 --gif OUT.gif writes a seamless looping GIF instead, for `idm gif upload`.
+  The countdown in a GIF is fixed when it is generated, so regenerate it daily
+  (streaming recomputes it every frame).
+--no-text drops the captions; --date YYYY-MM-DD fakes "today" for testing.
 """
 import argparse
+import datetime
 import math
 import random
 import sys
@@ -25,6 +30,8 @@ p.add_argument("--frames", type=int, default=0, help="stop after N frames (0 = f
 p.add_argument("--png-dir", help="also save frames as PNGs here (preview, needs Pillow)")
 p.add_argument("--gif", help="write one seamless looping GIF here and exit (needs Pillow)")
 p.add_argument("--loop", type=int, choices=(32, 64), default=64, help="frames per loop (32 = smaller GIF)")
+p.add_argument("--no-text", action="store_true", help="no MERRY CHRISTMAS / countdown captions")
+p.add_argument("--date", type=datetime.date.fromisoformat, help="pretend today is YYYY-MM-DD")
 args = p.parse_args()
 
 S = 64
@@ -56,11 +63,16 @@ def put(layer, x, y, c):
         layer[y][x] = c
 
 
-# Ground: gently uneven snow bank.
+# Ground: gently uneven snow bank. With captions on, rows 57+ are always plain
+# snow so the countdown text has a clean background.
+TEXT_ROW = 58
 ground_top = [57 + round(1.2 * math.sin(x / 7) + 0.8 * math.sin(x / 3 + 1)) for x in range(S)]
+if not args.no_text:
+    ground_top = [min(g, TEXT_ROW - 1) for g in ground_top]
 for x in range(S):
     for y in range(ground_top[x], S):
-        put(base, x, y, SNOW if y == ground_top[x] or rng.random() > 0.15 else SNOW_SHADE)
+        speckle = rng.random() <= 0.15 and (args.no_text or y < TEXT_ROW - 1)
+        put(base, x, y, SNOW_SHADE if speckle and y != ground_top[x] else SNOW)
 
 # Tree: three stacked triangles, darker right edge for a bit of depth.
 CX = 32
@@ -130,9 +142,71 @@ def render(n):
     for x0, y0, v, ph in flakes:
         x = round(x0 + wave(n, 2, ph) * 1.2) % S
         y = (y0 + v * n) % S
-        if y < ground_top[x]:
+        top_clear = 0 if args.no_text else 7  # keep flakes out of the caption rows
+        if top_clear <= y < ground_top[x]:
             put(f, x, y, SNOW)
+    draw_captions(f, n)
     return f
+
+
+# ---- captions --------------------------------------------------------------
+# 3x5 pixel font: each glyph is 5 rows of 3 bits ("1" = lit).
+FONT = {
+    "A": "010101111101101", "C": "011100100100011", "D": "110101101101110",
+    "E": "111100110100111", "G": "011100101101011", "H": "101101111101101",
+    "I": "111010010010111", "M": "101111111101101", "N": "110101101101101",
+    "O": "010101101101010", "R": "110101110101101", "S": "011100010001110",
+    "T": "111010010010010", "Y": "101101010010010", "W": "101101111111101",
+    "!": "010010010000010", "'": "010010000000000", " ": "000000000000000",
+    "0": "111101101101111", "1": "010110010010111", "2": "110001010100111",
+    "3": "110001010001110", "4": "101101111001001", "5": "111100110001110",
+    "6": "011100111101111", "7": "111001010010010", "8": "111101111101111",
+    "9": "111101111001110",
+}
+CAPTION_RED = (235, 40, 50)
+CAPTION_GREEN = (70, 220, 100)
+CAPTION_GOLD = (255, 200, 60)
+
+
+def text_width(text):
+    return len(text) * 4 - 1
+
+
+def draw_text(layer, text, y, color):
+    """Draw centred text; `color` may be a function of the character index."""
+    x0 = (S - text_width(text)) // 2
+    for i, ch in enumerate(text.upper()):
+        bits = FONT.get(ch, FONT[" "])
+        c = color(i) if callable(color) else color
+        for row in range(5):
+            for col in range(3):
+                if bits[row * 3 + col] == "1":
+                    put(layer, x0 + i * 4 + col, y + row, c)
+
+
+def countdown_text(today):
+    xmas = datetime.date(today.year, 12, 25)
+    if today > xmas:
+        xmas = datetime.date(today.year + 1, 12, 25)
+    days = (xmas - today).days
+    if days == 0:
+        return "IT'S TODAY!"
+    return f"{days} DAY{'S' if days != 1 else ''} TO GO"
+
+
+def today():
+    return args.date or datetime.date.today()
+
+
+def draw_captions(f, n):
+    if args.no_text:
+        return
+    # "MERRY" in red, "CHRISTMAS" in green; it flashes gold on Christmas Day.
+    is_xmas = countdown_text(today()) == "IT'S TODAY!"
+    top = "MERRY CHRISTMAS"
+    gold = is_xmas and wave(n, 4) > 0
+    draw_text(f, top, 1, lambda i: CAPTION_GOLD if gold else (CAPTION_RED if i < 5 else CAPTION_GREEN))
+    draw_text(f, countdown_text(today()), TEXT_ROW, CAPTION_RED)
 
 
 def to_bytes(frame):

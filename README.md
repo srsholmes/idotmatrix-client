@@ -65,7 +65,7 @@ idm speed 128                    # Set animation speed (0-255)
 ```bash
 echo "px 10 20 00ff00 11 20 00ff00" | idm stream    # Text commands: px, fill, clear, frame, raw, sleep
 python3 scripts/stream-flurry.py | idm stream        # Sparkles + bouncing comet demo
-python3 scripts/stream-christmas.py | idm stream --batch 20   # Snowy Christmas tree scene
+python3 scripts/stream-christmas.py | idm stream --batch 20   # Christmas tree + "N DAYS TO GO" countdown
 ./scripts/stream-video.sh clip.mp4 8                 # Video via ffmpeg (--rawvideo mode)
 idm stream --batch 20 --delay-ms 5                   # Tune throughput: packets per BLE write, delay
 ```
