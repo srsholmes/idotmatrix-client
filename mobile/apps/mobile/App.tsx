@@ -1,12 +1,14 @@
-import { base64ToBytes, bytesToBase64, decodeGif, encodeWithin, setBrightness, setEffect, setScreen, setTime, type UploadResult } from "@idm/core";
+import { base64ToBytes, bytesToBase64, encodeWithin, setBrightness, setEffect, setScreen, setTime, type UploadResult } from "@idm/core";
 import * as DocumentPicker from "expo-document-picker";
-import { File } from "expo-file-system";
+import { File, Paths } from "expo-file-system";
 import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { connect, disconnect, found, link, log, note, problem, scan, send, upload } from "./src/ble";
+import { readPicture } from "./src/pictures";
 import { useValue } from "./src/store";
 import { TEST_GIF_BASE64 } from "./src/testGif";
 
@@ -25,7 +27,7 @@ function Button({ title, onPress, main, disabled }: { title: string; onPress: ()
 
 function outcome(r: UploadResult): string {
   if (r.ok) return r.confirmed ? "Sent. The display confirmed it." : "Sent, not confirmed. Check the display.";
-  return { refused: "The display refused this GIF.", noSpace: "The display says it has no space.", timeout: "The display stopped answering.", link: `Connection lost. ${r.detail ?? ""}`, cancelled: "Stopped." }[r.reason];
+  return { refused: "The display refused this picture.", noSpace: "The display says it has no space.", timeout: "The display stopped answering.", link: `Connection lost. ${r.detail ?? ""}`, cancelled: "Stopped." }[r.reason];
 }
 
 function Main() {
@@ -35,23 +37,23 @@ function Main() {
   const lines = useValue(log);
   const [size, setSize] = useState(64);
   const [budget, setBudget] = useState(48);
-  const [source, setSource] = useState<{ name: string; bytes: Uint8Array } | null>(null);
+  const [source, setSource] = useState<{ name: string; uri: string } | null>(null);
   const [gif, setGif] = useState<{ bytes: Uint8Array; info: string } | null>(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState<"reading" | "sending" | null>(null);
   const cancelled = useRef(false);
 
-  async function prepare(src: { name: string; bytes: Uint8Array }, sz = size, kb = budget) {
+  async function prepare(src: { name: string; uri: string }, sz = size, kb = budget) {
     setSource(src);
     setGif(null);
     setBusy("reading");
     try {
       const t0 = Date.now();
-      const frames = await decodeGif(src.bytes, { size: sz, fit: "contain", scaling: "auto", onProgress: (d, n) => setStatus(`Reading frame ${d} of ${n}`) });
+      const { bytes, frames } = await readPicture(src.uri, { size: sz, fit: "contain", scaling: "auto", onProgress: (d, n) => setStatus(`Reading frame ${d} of ${n}`) });
       const t1 = Date.now();
       const out = encodeWithin(frames, sz, kb * 1024);
       const t2 = Date.now();
-      note(`${src.name}: ${src.bytes.length} bytes, ${frames.length} frames, decode ${t1 - t0} ms, encode ${t2 - t1} ms, out ${out.gif.length} bytes / ${out.frames.length} frames`);
+      note(`${src.name}: ${bytes} bytes, ${frames.length} frames, decode ${t1 - t0} ms, encode ${t2 - t1} ms, out ${out.gif.length} bytes / ${out.frames.length} frames`);
       setGif({ bytes: out.gif, info: `${sz} x ${sz}, ${out.frames.length} of ${frames.length} frames, ${Math.ceil(out.gif.length / 1024)} KB, prepared in ${((t2 - t0) / 1000).toFixed(1)} s` });
       setStatus("");
     } catch (e) {
@@ -61,11 +63,22 @@ function Main() {
     }
   }
 
-  async function pick() {
+  async function tree() {
+    const file = new File(Paths.cache, "tree.gif");
+    file.create({ overwrite: true });
+    file.write(base64ToBytes(TEST_GIF_BASE64));
+    await prepare({ name: "tree", uri: file.uri });
+  }
+
+  async function pick(from: "photos" | "files") {
     try {
-      const r = await DocumentPicker.getDocumentAsync({ type: "image/gif", copyToCacheDirectory: true });
+      // No editing and full quality: either would turn a GIF into a still.
+      const r =
+        from === "photos"
+          ? await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: false, quality: 1 })
+          : await DocumentPicker.getDocumentAsync({ type: "image/*", copyToCacheDirectory: true });
       const a = r.assets?.[0];
-      if (a) await prepare({ name: a.name, bytes: await new File(a.uri).bytes() });
+      if (a) await prepare({ name: ("name" in a ? a.name : a.fileName) ?? "picture", uri: a.uri });
     } catch (e) {
       setStatus(e instanceof Error ? e.message : String(e));
     }
@@ -97,10 +110,11 @@ function Main() {
         {connected ? <Button title="Disconnect" onPress={() => void disconnect()} disabled={busy === "sending"} /> : <Button main={state.kind === "none"} title="Find display" disabled={state.kind !== "none"} onPress={() => void scan()} />}
         {!connected && devices.map((d) => <Button key={d.id} title={`Connect to ${d.name}`} disabled={state.kind === "connecting"} onPress={() => void connect(d)} />)}
 
-        <Text style={s.h2}>1. Choose a GIF</Text>
+        <Text style={s.h2}>1. Choose a GIF or picture</Text>
         <View style={s.row}>
-          <Button title="Christmas tree" disabled={!!busy} onPress={() => void prepare({ name: "tree", bytes: base64ToBytes(TEST_GIF_BASE64) })} />
-          <Button title="Pick a GIF" disabled={!!busy} onPress={() => void pick()} />
+          <Button title="Christmas tree" disabled={!!busy} onPress={() => void tree()} />
+          <Button title="Photos" disabled={!!busy} onPress={() => void pick("photos")} />
+          <Button title="Files" disabled={!!busy} onPress={() => void pick("files")} />
         </View>
         <View style={s.row}>
           {SIZES.map((v) => (

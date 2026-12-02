@@ -2,21 +2,51 @@
   "expo": {
     "name": "iDotMatrix",
     "slug": "idotmatrix",
-    "version": "0.0.1",
+    "version": "0.0.2",
     "scheme": "idotmatrix",
     "orientation": "default",
     "backgroundColor": "#D9DFDB",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
-    "ios": { "bundleIdentifier": "com.srsholmes.idotmatrix", "supportsTablet": true },
+    "ios": {
+      "bundleIdentifier": "com.srsholmes.idotmatrix",
+      "supportsTablet": true
+    },
     "android": {
       "package": "com.srsholmes.idotmatrix",
-      "versionCode": 1,
-      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#0B0C0C" }
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0B0C0C"
+      }
     },
     "plugins": [
-      ["react-native-ble-plx", { "isBackgroundEnabled": false, "modes": [], "neverForLocation": true, "bluetoothAlwaysPermission": "The app uses Bluetooth to send pictures to your display." }],
-      ["expo-splash-screen", { "image": "./assets/icon.png", "backgroundColor": "#D9DFDB", "imageWidth": 120, "resizeMode": "contain" }]
+      [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": false,
+          "modes": [],
+          "neverForLocation": true,
+          "bluetoothAlwaysPermission": "The app uses Bluetooth to send pictures to your display."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "backgroundColor": "#D9DFDB",
+          "imageWidth": 120,
+          "resizeMode": "contain"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose pictures to send to your display.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ]
   }
 }
