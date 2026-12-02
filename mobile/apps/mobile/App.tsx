@@ -1,11 +1,11 @@
-import { base64ToBytes, bytesToBase64, encodeWithin, setBrightness, setEffect, setScreen, setTime, type UploadResult } from "@idm/core";
+import { base64ToBytes, bytesToBase64, clearSlots, encodeWithin, setBrightness, setEffect, setScreen, setTime, type UploadResult } from "@idm/core";
 import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useRef, useState } from "react";
-import { Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { connect, disconnect, found, link, log, note, problem, scan, send, upload } from "./src/ble";
 import { readPicture } from "./src/pictures";
@@ -84,13 +84,13 @@ function Main() {
     }
   }
 
-  async function go() {
+  async function go(slot?: number) {
     if (!gif) return;
     cancelled.current = false;
     setBusy("sending");
     void activateKeepAwakeAsync("upload");
     try {
-      const r = await upload(gif.bytes, (n, total, timed) => setStatus(`Sending ${Math.round((n / total) * 100)}%${timed ? " (slower mode)" : ""}`), () => cancelled.current);
+      const r = await upload(gif.bytes, (n, total, timed) => setStatus(`Sending ${Math.round((n / total) * 100)}%${timed ? " (slower mode)" : ""}`), () => cancelled.current, slot);
       setStatus(outcome(r));
     } finally {
       void deactivateKeepAwake("upload");
@@ -131,6 +131,17 @@ function Main() {
 
         <Text style={s.h2}>2. Send it</Text>
         {busy === "sending" ? <Button title="Cancel" onPress={() => (cancelled.current = true)} /> : <Button main title="Send" disabled={!gif || !connected || !!busy} onPress={() => void go()} />}
+        <Button title="Save on display (slot 1)" disabled={!gif || !connected || !!busy} onPress={() => void go(0)} />
+        <Button
+          title="Clear saved pictures"
+          disabled={!connected || !!busy}
+          onPress={() =>
+            Alert.alert("Clear saved pictures?", "Deletes everything in the display's 12 slots, including pictures saved by the official app. This can't be undone.", [
+              { text: "Cancel", style: "cancel" },
+              { text: "Clear", style: "destructive", onPress: () => void send(clearSlots()) },
+            ])
+          }
+        />
         <Text accessibilityLiveRegion="polite" style={s.text}>
           {status}
         </Text>

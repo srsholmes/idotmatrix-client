@@ -53,6 +53,12 @@ describe("commands match the Rust client", () => {
   });
 });
 
+test("clear slots: length byte covers the packet", () => {
+  const p = c.clearSlots();
+  expect(p.length).toBe(17);
+  expect(bytes(p).slice(0, 6)).toEqual([17, 0, 2, 1, 12, 0]);
+});
+
 test("crc32 check value", () => {
   expect(crc32(new TextEncoder().encode("123456789"))).toBe(0xcbf43926);
 });

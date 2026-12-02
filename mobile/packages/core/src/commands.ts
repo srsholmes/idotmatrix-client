@@ -45,6 +45,9 @@ export function setPassword(password: number): Uint8Array {
 
 export const resetDevice = () => [packet(4, 0, 3, 128), packet(5, 0, 4, 128, 80)];
 
+/** Empties the device's 12 saved slots. From third-party protocol notes, not in the Rust client. */
+export const clearSlots = () => packet(17, 0, 2, 1, 12, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11);
+
 export const setFullscreenColor = ({ r, g, b }: Rgb) => packet(7, 0, 2, 2, r, g, b);
 
 /** 1 = blank canvas that accepts single pixels, 0 = leave it. */

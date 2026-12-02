@@ -16,6 +16,13 @@ test("payload header and chunking match gif.rs", () => {
   expect(b?.[4]).toBe(2);
 });
 
+test("a slot only changes byte 15", () => {
+  const [now] = gifPayloads(big);
+  const [saved] = gifPayloads(big, 0);
+  expect(saved?.[15]).toBe(0);
+  expect([...(saved ?? [])].filter((v, i) => v !== now?.[i]).length).toBe(1);
+});
+
 test("write size follows the MTU", () => {
   expect([null, 23, 185, 512, 517].map(writeSize)).toEqual([20, 20, 182, 509, 509]);
   expect(splitWrites(new Uint8Array(1000), 509).map((w) => w.length)).toEqual([509, 491]);

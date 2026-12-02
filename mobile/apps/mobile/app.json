@@ -2,7 +2,7 @@
   "expo": {
     "name": "iDotMatrix",
     "slug": "idotmatrix",
-    "version": "0.0.2",
+    "version": "0.0.3",
     "scheme": "idotmatrix",
     "orientation": "default",
     "backgroundColor": "#D9DFDB",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "com.srsholmes.idotmatrix",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0B0C0C"

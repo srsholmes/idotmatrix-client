@@ -195,11 +195,11 @@ const uploadLink: UploadLink = {
   onLost: (l) => (lostListeners.add(l), () => void lostListeners.delete(l)),
 };
 
-export function upload(gif: Uint8Array, onProgress: (sent: number, total: number, timed: boolean) => void, isCancelled: () => boolean): Promise<UploadResult> {
+export function upload(gif: Uint8Array, onProgress: (sent: number, total: number, timed: boolean) => void, isCancelled: () => boolean, slot?: number): Promise<UploadResult> {
   return queued(async () => {
     const t = Date.now();
-    note(`upload ${gif.length} bytes`);
-    const result = await uploadGif(uploadLink, gif, { acksSeen, onAckSeen: () => (acksSeen = true), onProgress, isCancelled });
+    note(`upload ${gif.length} bytes, slot ${slot ?? "show now"}`);
+    const result = await uploadGif(uploadLink, gif, { acksSeen, onAckSeen: () => (acksSeen = true), onProgress, isCancelled, slot });
     note(`upload ${JSON.stringify(result)} after ${Date.now() - t} ms`);
     // The device is left waiting for the rest of the picture, so start a clean link.
     if (!result.ok && result.reason === "cancelled") await disconnect();
