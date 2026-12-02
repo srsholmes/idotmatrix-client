@@ -1,0 +1,6 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": { "strict": true, "noUncheckedIndexedAccess": true, "allowImportingTsExtensions": true, "noEmit": true, "skipLibCheck": true },
+  "include": ["index.ts", "App.tsx", "src/**/*", "../../packages/core/src/vendor.d.ts"],
+  "exclude": ["node_modules"]
+}

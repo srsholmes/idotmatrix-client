@@ -1,0 +1,8 @@
+# bun fmt (Prettier-compatible, needs bun >= 1.4.4; canary until that ships).
+# Matches the existing style: double quotes, semicolons, wide lines.
+[fmt]
+printWidth = 160
+tabWidth = 2
+semi = true
+singleQuote = false
+trailingComma = "all"

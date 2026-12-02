@@ -1,0 +1,12 @@
+{
+  "name": "idm-mobile",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "test": "bun test packages",
+    "typecheck": "bun --bun tsc -p packages/core --noEmit && bun --bun tsc -p apps/mobile --noEmit",
+    "format": "bun fmt"
+  },
+  "devDependencies": { "@types/bun": "latest", "typescript": "^5.9.0" }
+}
