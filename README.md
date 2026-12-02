@@ -133,7 +133,7 @@ Helper scripts in `scripts/`. The stream scripts pipe into `idm stream`, which s
 |---|---|---|
 | `build-sidecar.sh` | Builds the Rust CLI and copies it to `src-tauri/binaries/` for the desktop app | Rust |
 | `stream-flurry.py` | Demo: random sparkles, then a bouncing rainbow comet | Python 3 |
-| `stream-christmas.py` | Christmas tree with falling snow, twinkling lights, a flashing red and green "MERRY CHRISTMAS!" and an "N DAYS TO GO!" countdown. Streams live or writes a looping GIF | Python 3 (Pillow for `--gif` / `--png-dir`) |
+| `stream-christmas.py` | Christmas tree with falling snow, twinkling lights, "MERRY CHRISTMAS!" and an "N DAYS TO GO!" countdown, both flashing red and green. Streams live or writes a looping GIF | Python 3 (Pillow for `--gif` / `--png-dir`) |
 | `stream-video.sh` | Plays a video file by streaming frames through ffmpeg | ffmpeg |
 
 ### stream-flurry.py
