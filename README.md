@@ -65,7 +65,7 @@ idm speed 128                    # Set animation speed (0-255)
 ```bash
 echo "px 10 20 00ff00 11 20 00ff00" | idm stream    # Text commands: px, fill, clear, frame, raw, sleep
 python3 scripts/stream-flurry.py | idm stream        # Sparkles + bouncing comet demo
-python3 scripts/stream-christmas.py | idm stream --batch 20   # Christmas tree + "N DAYS TO GO" countdown
+python3 scripts/stream-christmas.py | idm stream --batch 20   # Christmas tree + "N DAYS TO GO!" countdown
 ./scripts/stream-video.sh clip.mp4 8                 # Video via ffmpeg (--rawvideo mode)
 idm stream --batch 20 --delay-ms 5                   # Tune throughput: packets per BLE write, delay
 ```
@@ -133,7 +133,7 @@ Helper scripts in `scripts/`. The stream scripts pipe into `idm stream`, which s
 |---|---|---|
 | `build-sidecar.sh` | Builds the Rust CLI and copies it to `src-tauri/binaries/` for the desktop app | Rust |
 | `stream-flurry.py` | Demo: random sparkles, then a bouncing rainbow comet | Python 3 |
-| `stream-christmas.py` | Christmas tree with falling snow, twinkling lights, a flashing red and green "MERRY CHRISTMAS!" and an "N DAYS TO GO" countdown. Streams live or writes a looping GIF | Python 3 (Pillow for `--gif` / `--png-dir`) |
+| `stream-christmas.py` | Christmas tree with falling snow, twinkling lights, a flashing red and green "MERRY CHRISTMAS!" and an "N DAYS TO GO!" countdown. Streams live or writes a looping GIF | Python 3 (Pillow for `--gif` / `--png-dir`) |
 | `stream-video.sh` | Plays a video file by streaming frames through ffmpeg | ffmpeg |
 
 ### stream-flurry.py
