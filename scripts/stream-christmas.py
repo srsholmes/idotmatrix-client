@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Animated Christmas scene for `idm stream`: falling snow, a tree with
-twinkling lights, a pulsing star, "MERRY CHRISTMAS" across the top and a
-"N DAYS TO GO" countdown along the bottom. No dependencies.
+twinkling lights, a pulsing star, "MERRY CHRISTMAS!" flashing red and green
+across the top and a "N DAYS TO GO" countdown along the bottom. No dependencies.
 
     python3 scripts/stream-christmas.py | ./rust-cli/target/release/idm stream -a IDM-2E8006 --batch 20
 
@@ -201,11 +201,13 @@ def today():
 def draw_captions(f, n):
     if args.no_text:
         return
-    # "MERRY" in red, "CHRISTMAS" in green; it flashes gold on Christmas Day.
+    # One word red, the other green, swapping every 8 frames (both loop lengths
+    # are a multiple of 16, so GIFs stay seamless). Gold joins in on Christmas Day.
     is_xmas = countdown_text(today()) == "IT'S TODAY!"
-    top = "MERRY CHRISTMAS"
+    top = "MERRY CHRISTMAS!"
+    swap = n // 8 % 2 == 1
     gold = is_xmas and wave(n, 4) > 0
-    draw_text(f, top, 1, lambda i: CAPTION_GOLD if gold else (CAPTION_RED if i < 5 else CAPTION_GREEN))
+    draw_text(f, top, 1, lambda i: CAPTION_GOLD if gold else (CAPTION_RED if (i < 5) != swap else CAPTION_GREEN))
     draw_text(f, countdown_text(today()), TEXT_ROW, CAPTION_RED)
 
 
