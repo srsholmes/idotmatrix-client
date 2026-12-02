@@ -17,15 +17,34 @@ Main job: share or pick a GIF, see it as it will look on the LEDs, tap Send. Tar
 | 5 | Skia for decoding stills, rendering text, the LED preview and the editor | One native library for four jobs |
 | 6 | GIF decode, resize, quantise and encode in core, in plain TypeScript | Testable with `bun test`, same output on Android and iOS |
 | 7 | GIPHY for search behind a small provider interface; the key is entered in Settings or supplied at build time | Tenor closed on 2026-06-30. GIPHY beta keys are free, 100 calls an hour. KLIPY is a possible second provider; its terms are not checked yet |
-| 8 | The app lives in this repo: `apps/mobile` + `packages/core`. The desktop app stays where it is | No risk to the desktop build |
+| 8 | The app lives in `mobile/`, a separate Bun workspace (`mobile/apps/mobile`, `mobile/packages/core`) with its own lockfile. Root `package.json` and `bun.lock` stay untouched | Root is the desktop app on a different React version; a shared install risks two Reacts. Vite and Tailwind get told to ignore `mobile/` |
+| 9 | GIF decode with omggif, our own frame compositor, encode with gifenc. Stills go through expo-image-manipulator first (rotation, HEIC, memory) | Small, plain JS, testable |
+| 10 | Share sheet through expo-sharing | expo-share-intent 9 needs SDK 58 |
 
 ## Protocol (from `rust-cli`, plus the markusressel protocol notes)
 
 - Service `000000fa-...`, write `fa02`, notify `fa03`. Device names start with `IDM-`.
 - Pictures and GIFs: GIF bytes with a 256-colour **global** table, 4096-byte chunks, 16-byte header (length, 01 00, first/continue 00/02, total length, CRC32, 05 00 0D).
-- **Better than the Rust CLI:** it sleeps 1000 ms per chunk and never listens. The device answers each chunk on `fa03` with `05 00 01 00 <status>`: 01 = send the next one, 03 = finished, 00 = rejected. We subscribe and wait for that (5 s timeout), and fall back to the 1000 ms delay when a device never answers. Reported by a third party on a 64x64; to be confirmed on Simon's display.
+- **Better than the Rust CLI:** it sleeps 1000 ms per chunk and never listens. The device is reported to answer each chunk on `fa03`. See the upload state machine. To be confirmed on the real display in phase 0.
 - BLE writes: request MTU 512 on Android, then write (negotiated MTU - 3) bytes at a time, at most 509, with response for uploads.
 - Commands ported one for one: on/off, brightness, flip, freeze, speed, time sync, password, reset, colour, pixel, effect, clock, time indicator, countdown, stopwatch, scoreboard, text, DIY mode.
+
+### Upload state machine
+
+```
+subscribe to fa03, then for each chunk: arm the ack waiter, write, wait up to 5 s
+  05 00 01 00 01, more chunks left  -> next chunk
+  05 00 01 00 01, last chunk        -> keep waiting
+  05 00 01 00 03, any chunk         -> done
+  05 00 01 00 00                    -> one full restart after 1 s, then "refused"
+  05 00 01 00 02                    -> no space
+  timeout, no ack on this link yet  -> timed mode (1000 ms per chunk, never resend), ends "sent, not confirmed"
+  timeout after any ack             -> failed
+  disconnect or write error         -> link lost
+  cancel                            -> finish the current BLE write, disconnect, reconnect
+```
+
+One serial queue per display: commands wait during an upload, sliders keep only the newest value. Auto-reconnect must not hog the display, so the link is dropped when the app is backgrounded or idle and comes back on Send.
 
 ## Picture pipeline (`packages/core`)
 
@@ -35,20 +54,22 @@ decode -> crop/fit -> resize -> adjust -> quantise -> encode -> chunk
 - Resize: **area average** for photos, **nearest** for pixel art, and whole-number scaling for small art that is being enlarged. Auto picks from the source size and colour count, and the user can override.
 - Adjust: brightness, contrast, saturation; optional dithering.
 - Quantise: one shared 256-colour palette across all frames.
+- Limits: 10 MB input, 1 megapixel canvas, 300 frames. One frame at a time in memory, yielding between frames. Default send budget 48 KB, to be reset from phase 0 measurements.
+- Dithering is ordered only, and off by default for GIFs.
 - GIFs: composite frames correctly (disposal, transparency), keep per-frame delays, drop frames evenly above a size budget, and show the estimated upload time.
 
 ## Screens
 
-Phone: bottom tabs. Tablet / landscape: side rail, with the preview beside the controls.
+Three places: **Create**, **Modes**, **Display**. Phone has bottom tabs, tablet a side rail with two panes. A strip at the top shows the display, its state and what was last sent (never "now showing": the device can't tell us). Mockups: `docs/mobile/mockups/`.
 
-1. **Create** (home): Photos, Files, GIF search, Draw, Text, Slideshow; recent items below.
-2. **Adjust & send**: live LED preview, fit, scaling, adjustments, size and time estimate, Send with progress and cancel.
-3. **GIF search**: trending, search, stickers, "Powered By GIPHY".
-4. **Editor**: pencil, eraser, fill, colour picker, palette, undo/redo, grid, pinch zoom, mirror; frames with onion skin; import a picture to edit; optional live drawing on the display.
-5. **Display**: clock, effects, colour, text, countdown, stopwatch, scoreboard.
-6. **Device**: scan, connect, auto-reconnect, size, on/off, brightness, flip, freeze, speed, time sync, time indicator, password, reset (with confirmation).
+1. **Create**: GIF search, Photos, Files, Draw, Text, Slideshow; recent items and your drawings.
+2. **Adjust & send**: live LED preview, Send with size and time, fit, scaling, colour. Send works while disconnected: it connects first. Share sheet opens here.
+3. **GIF search**: trending, search, stickers, "Powered By GIPHY", rating G by default.
+4. **Editor**: pencil, eraser, fill, colour picker, palette, undo/redo, grid, pinch zoom, mirror, frames, import a picture, autosave. Later: onion skin, live drawing on the display. A drawing keeps its own size.
+5. **Modes**: clock, effects, colour, countdown, stopwatch, scoreboard.
+6. **Display**: connection, size, on/off, brightness, orientation, freeze, speed, time, time indicator, GIPHY key, virtual display, reset. Password stays hidden until locking and unlocking are tested on hardware.
 
-Also: the Android share sheet ("Share to iDotMatrix"), and a demo mode with a virtual display so everything can be tried without hardware.
+Visual direction: wall grey-green `#D9DFDB` / dark `#343D39`, ink `#171B19`, mustard `#F2B92B` for Send and progress only; Barlow Semi Condensed and Atkinson Hyperlegible Next; square LED cells with slightly rounded corners. Follows the system theme. 48dp targets, 200% text, reduced motion.
 
 ## Desktop parity
 
@@ -60,21 +81,30 @@ Calls go straight from the phone, the attribution is always visible, results are
 
 ## Phases
 
-1. **Core**: protocol, pipeline, golden tests against the Rust CLI.
-2. **Design**: design system and phone + tablet mockups, screenshots to Simon.
-3. **First APK**: connect, pick a picture or GIF, adjust, send. Simon tests on the real display here, before the rest is built on top.
-4. **GIF search and share sheet.**
-5. **Editor and slideshow.**
-6. **Display and Device panels** (full desktop parity).
-7. **Polish**: tablet layouts, demo mode, in-app help, CI APK, iOS project builds.
+0. **Hardware test APK**: connect, send the Christmas tree GIF, log every `fa03` byte, time the GIF pipeline on the phone.
+1. **Core**: chunking, ack machine, pipeline, golden tests.
+2. **Design**: mockups (done, awaiting approval).
+3. **First usable APK**: pick or share a picture/GIF, adjust, send, virtual display, errors, copyable Bluetooth log, phone and tablet shell.
+4. **GIPHY search.** Then short MP4 to GIF: "GIFs" shared from chat apps are often MP4. Until then the app says so clearly.
+5. **Modes and Display panels** (desktop parity).
+6. **Editor, text, slideshow.**
+7. **Polish**: CI APK under the tag `mobile-latest`, never marked latest (the CLI release owns that); path filters on both workflows; iOS builds.
 
 ## Tests
 
 - Core: byte-level tests copied from the Rust tests; CRC; chunking; ack state machine (next, finished, rejected, timeout, no answers); GIF round trips; golden comparisons with `idm gif preview`.
+- Goldens: packet bytes exact. GIFs from the two encoders are never byte-equal, so compare size, frames, delays, the 256-colour global table, and nearest-mode pixels within a tolerance.
+- Desktop regression: frozen install and `bun run build` with an unchanged root lockfile.
 - App: typecheck, pure state tests, emulator smoke test on phone and tablet AVDs with demo mode. BLE can only be tested on a real phone and display.
 
 ## Risks
 
-- Acks may behave differently on Simon's display: the timed fallback covers it.
+- Acks may behave differently on the owner's display: the timed fallback covers it.
 - Large GIFs decode slowly in JS: cap input size, use small GIPHY renditions, work in slices with progress.
 - iOS cannot be installed without an Apple signing identity: keep it building, test later.
+- GIPHY's terms on converting GIFs for an LED display are not confirmed (their terms page refused the fetch).
+- The effect packet's length byte is 6 + colour count, not the packet length. Ported as is; check on hardware.
+
+## Reviews
+
+gstack CEO, design and eng reviews ran separately on 2026-12-02 (`autoplan` would not start outside a session opened in this repo). The CEO review condensed its sections, the eng review was partial in places, and no gstack review records were saved. No outside-model review ran. The plan above includes their changes; the main ones are the hardware test first, the separate `mobile/` workspace, the ack state machine and the three-place navigation.
