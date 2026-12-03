@@ -19,6 +19,7 @@ import { Modes } from "./src/screens/Modes";
 import { Sending } from "./src/screens/Sending";
 import { Slideshow } from "./src/screens/Slideshow";
 import { settings } from "./src/settings";
+import { closeShow, stepBack } from "./src/slides";
 import { useValue } from "./src/store";
 import { font, theme as t, useTablet } from "./src/theme";
 import { Icon, T, s, type IconName } from "./src/ui";
@@ -119,6 +120,7 @@ function Main() {
   }, []);
 
   const closeCreate = () => {
+    closeShow();
     setSource(null);
     setGifs(false);
   };
@@ -131,8 +133,9 @@ function Main() {
       if (sending.kind === "connecting" || sending.kind === "sending") cancel();
       else if (sending.kind !== "idle") job.set({ kind: "idle" });
       else if (finding) closeFind();
-      else if (tab === "Create" && source) setSource(null);
-      else if (tab === "Create" && gifs) setGifs(false);
+      else if (tab === "Create" && source) {
+        if (source.kind !== "slideshow" || !stepBack()) setSource(null);
+      } else if (tab === "Create" && gifs) setGifs(false);
       else if (tab === "Modes" && mode) setMode(null);
       else if (tab !== "Create") setTab("Create");
       else return false;

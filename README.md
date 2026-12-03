@@ -261,7 +261,7 @@ Send pictures and GIFs to the display from an Android phone or tablet. It talks 
 
 | Create | Adjust and send | Slideshow |
 |---|---|---|
-| <img src="./docs/mobile/screenshots/create.png" alt="Create screen: Search GIFs, Photos, Files, Christmas countdown, Slideshow and recently sent pictures" width="240"> | <img src="./docs/mobile/screenshots/adjust.png" alt="Adjust screen: a rocket GIF previewed as LEDs, with fit and scaling options" width="240"> | <img src="./docs/mobile/screenshots/slideshow.png" alt="Slideshow screen: four pictures changing every 10 seconds" width="240"> |
+| <img src="./docs/mobile/screenshots/create.png" alt="Create screen: Search GIFs, Photos, Files, Christmas countdown, Slideshow and recently sent pictures" width="240"> | <img src="./docs/mobile/screenshots/adjust.png" alt="Adjust screen: a rocket GIF previewed as LEDs, with fit and scaling options" width="240"> | <img src="./docs/mobile/screenshots/slideshow.png" alt="A saved slideshow called Kitchen, changing every 30 seconds" width="240"> |
 | **Modes** | **Clock** | **Display settings** |
 | <img src="./docs/mobile/screenshots/modes.png" alt="Modes screen: clock, effects, colour, countdown, stopwatch and scoreboard" width="240"> | <img src="./docs/mobile/screenshots/clock.png" alt="Clock screen: style, colour and date options" width="240"> | <img src="./docs/mobile/screenshots/display.png" alt="Display screen: power, brightness, panel size, flip, freeze and speed" width="240"> |
 
@@ -273,7 +273,7 @@ On a tablet, the preview and the controls sit side by side:
 
 - **Photos and Files**: pick a PNG, JPG or GIF, see it as LEDs, then fit, fill or crop it. Smooth or pixel-art scaling, brightness, contrast, saturation and dithering.
 - **GIF search** (with your own free GIPHY key): GIFs and stickers, rated G. They go straight from GIPHY to the phone and aren't saved in the app, so they don't appear under Recent. A slideshow remembers which GIFs you picked and fetches them again after the app restarts.
-- **Slideshow**: up to 12 pictures and GIFs with a delay from 5 seconds to 5 minutes. Sending one replaces everything saved in the display's 12 slots. If your display doesn't change pictures by itself, choose "One long GIF".
+- **Slideshows**: make several, name them, and change and send them again later. Each holds up to 12 pictures and GIFs with a delay from 5 seconds to 5 minutes. Sending one replaces everything saved in the display's 12 slots. If your display doesn't change pictures by itself, choose "One long GIF".
 - **Christmas countdown**: today's tree and "N DAYS TO GO!". Send it again each day.
 - **Modes**: clock, effects, colour, countdown, stopwatch and scoreboard.
 - **Display**: power, brightness, panel size (16, 32 or 64), flip, freeze, speed, time and reset.

@@ -2,15 +2,33 @@ import { SLOTS, christmasFrames, encodeWithin, joinSlides, resizeToSquare, type 
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, BackHandler, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Alert, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
 import { gifById, hasGiphy } from "../giphy";
 import { sendPicture, sendSlides, type Picture } from "../job";
 import { LitPage, Panel } from "../Panel";
 import { readGif, readPicture } from "../pictures";
 import { settings } from "../settings";
-import { addCountdown, addFiles, change, isCountdown, moveUp, remove, show, slideUri, toggleGif } from "../slides";
+import {
+  addCountdown,
+  addFiles,
+  change,
+  closeShow,
+  deleteShow,
+  isCountdown,
+  moveUp,
+  newShow,
+  openShow,
+  page,
+  remove,
+  show,
+  shows,
+  slideUri,
+  stepBack,
+  toggleGif,
+  type Show,
+} from "../slides";
 import { useValue } from "../store";
-import { theme as t, useTablet } from "../theme";
+import { font, theme as t, useTablet } from "../theme";
 import { Back, Button, IconButton, Row, Segments, T, s } from "../ui";
 import { Gifs } from "./Gifs";
 
@@ -23,15 +41,56 @@ const DELAYS = [5, 10, 30, 60, 300].map((value) => ({ value, label: value < 60 ?
 const NONE: Frame[] = [];
 type Ready = { key: string; picture: Picture } | { key: string; error: string };
 
+const howLong = (n: number) => DELAYS.find((d) => d.value === n)?.label ?? `${n} s`;
+
+/** The saved slideshows, or the one that is open. */
 export function Slideshow({ today, back }: { today: Date; back: () => void }) {
+  const at = useValue(page);
+  const list = useValue(shows);
+  const { id } = useValue(show);
+  if (at !== "list") return <Editor key={id} today={today} searching={at === "search"} />;
+  return (
+    <View style={s.grow}>
+      <Back title="Slideshows" onPress={back} />
+      <ScrollView contentContainerStyle={c.shows}>
+        <View style={s.pad}>
+          <Button go title="New slideshow" onPress={newShow} />
+        </View>
+        {list.length ? (
+          list.map((x) => (
+            <Row
+              key={x.id}
+              title={x.name || "Slideshow"}
+              detail={`${x.slides.length} picture${x.slides.length === 1 ? "" : "s"}, changing every ${howLong(x.seconds)}`}
+              onPress={() => openShow(x)}
+            />
+          ))
+        ) : (
+          <T soft style={s.pad}>
+            Slideshows you make are kept here, so you can change them and send them again.
+          </T>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+function askDelete(x: Show) {
+  Alert.alert(`Delete "${x.name}"?`, "It is removed from this phone. The display keeps showing what was sent.", [
+    { text: "Cancel", style: "cancel" },
+    { text: "Delete", style: "destructive", onPress: () => deleteShow(x) },
+  ]);
+}
+
+function Editor({ today, searching }: { today: Date; searching: boolean }) {
   const tablet = useTablet();
   const window = useWindowDimensions();
   const { size } = useValue(settings);
-  const { slides, seconds, fill, joined } = useValue(show);
+  const now = useValue(show);
+  const { name, slides, seconds, fill, joined } = now;
   const [done, setDone] = useState<Record<string, Ready>>({});
   const [problem, setProblem] = useState("");
   const [at, setAt] = useState(0);
-  const [searching, setSearching] = useState(false);
   const [tries, setTries] = useState(0);
   const giphyIds = slides.flatMap((x) => x.giphy ?? []);
   const cache = useRef(done);
@@ -68,15 +127,6 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
       stale = true;
     };
   }, [slides, size, fill, today, tries]);
-
-  useEffect(() => {
-    if (!searching) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      setSearching(false);
-      return true;
-    });
-    return () => sub.remove();
-  }, [searching]);
 
   const ready = slides.map((x) => {
     const r = done[x.id];
@@ -172,6 +222,19 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
     <View>
       <View style={s.pad}>
         <T kind="label" soft>
+          Name
+        </T>
+        <TextInput
+          value={name}
+          onChangeText={(v) => change({ name: v })}
+          maxLength={40}
+          selectTextOnFocus
+          returnKeyType="done"
+          accessibilityLabel="Name"
+          selectionColor={t.go}
+          style={c.name}
+        />
+        <T kind="label" soft>
           Change every
         </T>
         <Segments label="Change every" value={seconds} onChange={(v) => change({ seconds: v })} options={DELAYS} />
@@ -211,7 +274,7 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
           <Button title="Add photos" disabled={full} onPress={() => void pick("photos")} style={s.grow} />
           <Button title="Add files" disabled={full} onPress={() => void pick("files")} style={s.grow} />
         </View>
-        {hasGiphy ? <Button title="Search GIFs" disabled={full} onPress={() => setSearching(true)} /> : null}
+        {hasGiphy ? <Button title="Search GIFs" disabled={full} onPress={() => page.set("search")} /> : null}
         <Button title="Add Christmas countdown" disabled={full || slides.some(isCountdown)} onPress={addCountdown} />
         <T kind="label" soft>
           Fit
@@ -242,6 +305,10 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
             ? "Use this if the display won't change pictures by itself. Long GIFs lose some frames."
             : "The display keeps up to 12 and changes them by itself."}
         </T>
+        <T kind="small" soft>
+          Changes are saved as you make them.
+        </T>
+        <Button title="Delete slideshow" onPress={() => askDelete(now)} />
       </View>
     </View>
   );
@@ -250,14 +317,14 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
       <Gifs
         picked={giphyIds}
         open={toggleGif}
-        back={() => setSearching(false)}
+        back={() => stepBack()}
         footer={
           <View style={s.pad}>
             <Button
               go
               title="Done"
               detail={full ? `${SLOTS} of ${SLOTS}, the slideshow is full` : `${slides.length} of ${SLOTS} in the slideshow`}
-              onPress={() => setSearching(false)}
+              onPress={() => stepBack()}
             />
           </View>
         }
@@ -266,7 +333,7 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
   }
   return (
     <View style={s.grow}>
-      <Back title="Slideshow" detail={`${slides.length} of ${SLOTS}`} onPress={back} />
+      <Back title={name || "Slideshow"} detail={`${slides.length} of ${SLOTS}`} onPress={closeShow} />
       {tablet ? (
         <View style={c.panes}>
           <LitPage frames={current?.frames ?? NONE} size={size} width={width}>
@@ -283,4 +350,18 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
     </View>
   );
 }
-const c = StyleSheet.create({ actions: { flexDirection: "row", gap: 8 }, panes: { flex: 1, flexDirection: "row" } });
+const c = StyleSheet.create({
+  shows: { width: "100%", maxWidth: 640, alignSelf: "center" },
+  name: {
+    minHeight: 52,
+    borderRadius: 22,
+    paddingHorizontal: 18,
+    paddingVertical: 0,
+    backgroundColor: t.raised,
+    color: t.ink,
+    fontFamily: font.text,
+    fontSize: 17,
+  },
+  actions: { flexDirection: "row", gap: 8 },
+  panes: { flex: 1, flexDirection: "row" },
+});
