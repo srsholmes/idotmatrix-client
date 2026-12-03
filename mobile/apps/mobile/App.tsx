@@ -19,6 +19,8 @@ import { settings } from "./src/settings";
 import { useValue } from "./src/store";
 import { useTablet, useTheme } from "./src/theme";
 import { T, s } from "./src/ui";
+import { checkForUpdate, sweepUpdates } from "./src/update";
+import { UpdatePrompt } from "./src/UpdatePrompt";
 
 const TABS = ["Create", "Modes", "Display"] as const;
 type Tab = (typeof TABS)[number];
@@ -95,6 +97,15 @@ function Main() {
     return () => sub.remove();
   }, []);
 
+  useEffect(() => {
+    sweepUpdates();
+    void checkForUpdate();
+    const sub = AppState.addEventListener("change", (now) => {
+      if (now === "active") void checkForUpdate();
+    });
+    return () => sub.remove();
+  }, []);
+
   const closeFind = () => {
     void stopScan();
     wantDisplay.set(false);
@@ -150,6 +161,7 @@ function Main() {
         </View>
         {tablet ? null : nav}
       </View>
+      {cover ? null : <UpdatePrompt />}
     </SafeAreaView>
   );
 }

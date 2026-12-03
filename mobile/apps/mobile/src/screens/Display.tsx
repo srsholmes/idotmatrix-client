@@ -6,6 +6,7 @@ import { saveSettings, settings } from "../settings";
 import { useValue } from "../store";
 import { useTheme } from "../theme";
 import { Button, Row, Segments, Slider, T, s } from "../ui";
+import { canUpdate, checkForUpdate, versionLabel } from "../update";
 
 const go = async (...packets: Uint8Array[]) => {
   if (!(await ensureConnected())) return wantDisplay.set(true);
@@ -90,6 +91,23 @@ export function Display() {
                 ])
               }
             />
+          }
+        />
+        <Row
+          title="App version"
+          detail={versionLabel}
+          right={
+            canUpdate ? (
+              <Button
+                title="Check for update"
+                onPress={() =>
+                  void checkForUpdate(true).then((r) => {
+                    if (r === "current") Alert.alert("Up to date", "This is the newest version.");
+                    if (r === "unknown") Alert.alert("Couldn't check", "Try again on the home Wi-Fi.");
+                  })
+                }
+              />
+            ) : null
           }
         />
         <Row title="Bluetooth log" detail="For finding problems" right={<Button title="Share" onPress={() => void Share.share({ message: log.get().join("\n") || "Nothing logged yet." })} />} />

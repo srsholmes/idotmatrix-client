@@ -7,8 +7,10 @@ export interface Settings {
   size: 16 | 32 | 64;
   brightness: number;
   speed: number;
+  /** versionCode put off with Later. */
+  skippedUpdate: number | null;
 }
-const DEFAULTS: Settings = { device: null, size: 64, brightness: 80, speed: 128 };
+const DEFAULTS: Settings = { device: null, size: 64, brightness: 80, speed: 128, skippedUpdate: null };
 const file = new File(Paths.document, "settings.json");
 
 function load(): Settings {
