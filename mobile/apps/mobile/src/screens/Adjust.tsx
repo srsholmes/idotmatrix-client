@@ -1,24 +1,35 @@
-import { CENTRE, UNCHANGED, adjustFrames, christmasFrames, encodeWithin, resizeToSquare, type Adjust as Look, type Crop, type Frame, type Scaling } from "@idm/core";
+import {
+  CENTRE,
+  UNCHANGED,
+  adjustFrames,
+  christmasFrames,
+  encodeWithin,
+  resizeToSquare,
+  type Adjust as Look,
+  type Crop,
+  type Frame,
+  type Scaling,
+} from "@idm/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { note } from "../ble";
 import { sendPicture } from "../job";
-import { Panel } from "../Panel";
+import { LitPage, Panel } from "../Panel";
 import { readPicture } from "../pictures";
 import { remember } from "../recents";
 import { settings } from "../settings";
 import { useValue } from "../store";
-import { useTablet, useTheme } from "../theme";
+import { theme as t, useTablet } from "../theme";
 import { Back, Button, Segments, Slider, T, Toggle, s } from "../ui";
 import type { Source } from "./Create";
 
 /** 40 KB is proven on the real display and takes about 3 s. Above this, frames are dropped evenly. */
 const BUDGET = 96 * 1024;
 const BYTES_A_SECOND = 12_500;
+const NONE: Frame[] = [];
 type FitChoice = "contain" | "cover" | "crop";
 
 export function Adjust({ source, today, back }: { source: Exclude<Source, { kind: "slideshow" }>; today: Date; back: () => void }) {
-  const t = useTheme();
   const tablet = useTablet();
   const window = useWindowDimensions();
   const { size } = useValue(settings);
@@ -73,7 +84,9 @@ export function Adjust({ source, today, back }: { source: Exclude<Source, { kind
   }, [frames, look, size]);
 
   const ready = !!out && !status;
-  const detail = out ? `${out.frames.length} frame${out.frames.length === 1 ? "" : "s"} · ${Math.ceil(out.gif.length / 1024)} KB · about ${Math.max(1, Math.round(out.gif.length / BYTES_A_SECOND))} s` : "";
+  const detail = out
+    ? `${out.frames.length} frame${out.frames.length === 1 ? "" : "s"} · ${Math.ceil(out.gif.length / 1024)} KB · about ${Math.max(1, Math.round(out.gif.length / BYTES_A_SECOND))} s`
+    : "";
   async function go() {
     if (!out) return;
     note(`${name}: ${out.frames.length} frames, ${out.gif.length} bytes, ${size} px`);
@@ -152,9 +165,26 @@ export function Adjust({ source, today, back }: { source: Exclude<Source, { kind
           />
         </View>
       )}
-      {fit === "crop" ? <Slider label="Zoom" min={10} max={40} value={crop.zoom * 10} show={(v) => `${(v / 10).toFixed(1)}×`} onDone={(v) => setCrop({ ...crop, zoom: v / 10 })} /> : null}
+      {fit === "crop" ? (
+        <Slider
+          label="Zoom"
+          min={10}
+          max={40}
+          value={crop.zoom * 10}
+          show={(v) => `${(v / 10).toFixed(1)}×`}
+          onDone={(v) => setCrop({ ...crop, zoom: v / 10 })}
+        />
+      ) : null}
       {(["brightness", "contrast", "saturation"] as const).map((k) => (
-        <Slider key={k} label={k[0]?.toUpperCase() + k.slice(1)} min={-100} max={100} value={look[k]} show={(v) => (v === 0 ? "Unchanged" : v > 0 ? `+${v}` : String(v))} onDone={(v) => setLook({ ...look, [k]: Math.abs(v) < 6 ? 0 : v })} />
+        <Slider
+          key={k}
+          label={k[0]?.toUpperCase() + k.slice(1)}
+          min={-100}
+          max={100}
+          value={look[k]}
+          show={(v) => (v === 0 ? "Unchanged" : v > 0 ? `+${v}` : String(v))}
+          onDone={(v) => setLook({ ...look, [k]: Math.abs(v) < 6 ? 0 : v })}
+        />
       ))}
       <Toggle label="Dithering" value={look.dither} onChange={(dither) => setLook({ ...look, dither })} />
     </View>
@@ -164,16 +194,18 @@ export function Adjust({ source, today, back }: { source: Exclude<Source, { kind
       <Back title="Adjust" detail={name} onPress={back} />
       {tablet ? (
         <View style={a.panes}>
-          <ScrollView style={s.grow}>{preview}</ScrollView>
-          <ScrollView style={[s.grow, { borderLeftWidth: 1, borderColor: t.line }]}>{choices}</ScrollView>
+          <LitPage frames={out?.frames ?? NONE} size={size} width={width}>
+            {preview}
+          </LitPage>
+          <ScrollView style={s.grow}>{choices}</ScrollView>
         </View>
       ) : (
-        <ScrollView>
+        <LitPage frames={out?.frames ?? NONE} size={size} width={width}>
           {preview}
           {choices}
-        </ScrollView>
+        </LitPage>
       )}
     </View>
   );
 }
-const a = StyleSheet.create({ preview: { alignItems: "center" }, panes: { flex: 1, flexDirection: "row" } });
+const a = StyleSheet.create({ preview: { alignItems: "center", gap: 18 }, panes: { flex: 1, flexDirection: "row" } });

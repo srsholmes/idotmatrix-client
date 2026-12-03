@@ -98,7 +98,12 @@ describe("upload", () => {
   });
   test("silence after an ack is a failure", async () => {
     expect(await run(device((n) => (n === 0 ? [1] : [])))).toEqual({ ok: false, reason: "timeout" });
-    expect(await run(device(() => []), { acksSeen: true })).toEqual({ ok: false, reason: "timeout" });
+    expect(
+      await run(
+        device(() => []),
+        { acksSeen: true },
+      ),
+    ).toEqual({ ok: false, reason: "timeout" });
   });
   test("lost link and write errors", async () => {
     expect(await run(device((n) => (n === 1 ? "lose" : [1])))).toEqual({ ok: false, reason: "link" });

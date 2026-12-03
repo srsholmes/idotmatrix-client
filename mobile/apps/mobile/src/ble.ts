@@ -23,7 +23,8 @@ export interface Found {
   name: string;
   rssi: number | null;
 }
-export type LinkState = { kind: "none" } | { kind: "scanning" } | { kind: "connecting"; name: string } | { kind: "connected"; id: string; name: string; mtu: number | null };
+export type LinkState =
+  { kind: "none" } | { kind: "scanning" } | { kind: "connecting"; name: string } | { kind: "connected"; id: string; name: string; mtu: number | null };
 
 export const found = observable<readonly Found[]>([]);
 export const link = observable<LinkState>({ kind: "none" });
@@ -46,7 +47,9 @@ async function ready(): Promise<string | null> {
     const wanted = Number(Platform.Version) >= 31 ? [p.BLUETOOTH_SCAN, p.BLUETOOTH_CONNECT] : [p.ACCESS_FINE_LOCATION];
     const got = await PermissionsAndroid.requestMultiple(wanted);
     if (wanted.some((w) => got[w] !== "granted")) {
-      return Number(Platform.Version) >= 31 ? "Allow Nearby devices for iDotMatrix in Android settings." : "Allow location: older Android needs it to find Bluetooth devices.";
+      return Number(Platform.Version) >= 31
+        ? "Allow Nearby devices for iDotMatrix in Android settings."
+        : "Allow location: older Android needs it to find Bluetooth devices.";
     }
   }
   // Right after start-up the state is Unknown for a moment.
@@ -237,7 +240,12 @@ const uploadLink: UploadLink = {
   onLost: (l) => (lostListeners.add(l), () => void lostListeners.delete(l)),
 };
 
-export function upload(gif: Uint8Array, onProgress: (sent: number, total: number, timed: boolean) => void, isCancelled: () => boolean, place: { slot?: number; seconds?: number } = {}): Promise<UploadResult> {
+export function upload(
+  gif: Uint8Array,
+  onProgress: (sent: number, total: number, timed: boolean) => void,
+  isCancelled: () => boolean,
+  place: { slot?: number; seconds?: number } = {},
+): Promise<UploadResult> {
   return queued(async () => {
     const t = Date.now();
     note(`upload ${gif.length} bytes, slot ${place.slot ?? "show now"}`);

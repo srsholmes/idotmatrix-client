@@ -2,7 +2,10 @@ import { expect, test } from "bun:test";
 import type { Frame } from "./gif.ts";
 import { joinSlides } from "./slideshow.ts";
 
-const noise = (seed: number, delayMs: number): Frame => ({ rgba: Uint8Array.from({ length: 32 * 32 * 4 }, (_, i) => (i % 4 === 3 ? 255 : (i * seed * 7919) & 0xff)), delayMs });
+const noise = (seed: number, delayMs: number): Frame => ({
+  rgba: Uint8Array.from({ length: 32 * 32 * 4 }, (_, i) => (i % 4 === 3 ? 255 : (i * seed * 7919) & 0xff)),
+  delayMs,
+});
 const total = (f: Frame[]) => f.reduce((ms, x) => ms + x.delayMs, 0);
 
 test("stills are held and short animations repeat for the chosen time", () => {

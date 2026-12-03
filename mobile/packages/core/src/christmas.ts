@@ -74,12 +74,23 @@ export function christmasFrames(today: Date): Frame[] {
       const y = Math.round(top + part * (bottom - top));
       const w = Math.round((half * (y - top + 1)) / (bottom - top + 1));
       for (let x = 33 - w; x < 32 + w; x += 4) {
-        lights.push({ x, y: y + ((x >> 2) % 2), colour: LIGHTS[Math.floor(random() * LIGHTS.length)] ?? GOLD, phase: random() * Math.PI * 2, rate: 2 + Math.floor(random() * 3) });
+        lights.push({
+          x,
+          y: y + ((x >> 2) % 2),
+          colour: LIGHTS[Math.floor(random() * LIGHTS.length)] ?? GOLD,
+          phase: random() * Math.PI * 2,
+          rate: 2 + Math.floor(random() * 3),
+        });
       }
     }
   }
   // 1 or 2 pixels a frame over 64 frames brings every flake back to its start, so the loop has no jump.
-  const flakes = Array.from({ length: 28 }, () => ({ x: Math.floor(random() * S), y: Math.floor(random() * S), speed: random() < 0.67 ? 1 : 2, phase: random() * Math.PI * 2 }));
+  const flakes = Array.from({ length: 28 }, () => ({
+    x: Math.floor(random() * S),
+    y: Math.floor(random() * S),
+    speed: random() < 0.67 ? 1 : 2,
+    phase: random() * Math.PI * 2,
+  }));
   const message = countdownText(today);
   const colours = daysToChristmas(today) === 0 ? [GOLD, RED, GOLD, GREEN] : [RED, GREEN];
 
@@ -88,8 +99,21 @@ export function christmasFrames(today: Date): Frame[] {
     for (const l of lights) if (wave(n, l.rate, l.phase) > -0.2) put(f, S, l.x, l.y, l.colour);
     const glow = (wave(n, 4) + 1) / 2;
     const star = rgb(255, Math.floor(180 + 75 * glow), Math.floor(200 * glow));
-    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) put(f, S, 32 + dx, 11 + dy, star);
-    if (glow > 0.6) for (const [dx, dy] of [[2, 0], [-2, 0], [0, -2]] as const) put(f, S, 32 + dx, 11 + dy, rgb(255, 230, 120));
+    for (const [dx, dy] of [
+      [0, 0],
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const)
+      put(f, S, 32 + dx, 11 + dy, star);
+    if (glow > 0.6)
+      for (const [dx, dy] of [
+        [2, 0],
+        [-2, 0],
+        [0, -2],
+      ] as const)
+        put(f, S, 32 + dx, 11 + dy, rgb(255, 230, 120));
     for (const k of flakes) {
       const x = (Math.round(k.x + wave(n, 2, k.phase) * 1.2) + S) % S;
       const y = (k.y + k.speed * n) % S;

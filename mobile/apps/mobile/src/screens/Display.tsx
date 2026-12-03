@@ -4,7 +4,7 @@ import { disconnect, ensureConnected, link, log, problem, send } from "../ble";
 import { wantDisplay } from "../job";
 import { saveSettings, settings } from "../settings";
 import { useValue } from "../store";
-import { useTheme } from "../theme";
+import { theme as t } from "../theme";
 import { Button, Row, Segments, Slider, T, s } from "../ui";
 import { canUpdate, checkForUpdate, versionLabel } from "../update";
 
@@ -24,7 +24,6 @@ function Pair({ a, b }: { a: [string, () => void]; b: [string, () => void] }) {
 }
 
 export function Display() {
-  const t = useTheme();
   const state = useValue(link);
   const set = useValue(settings);
   const error = useValue(problem);
@@ -41,9 +40,13 @@ export function Display() {
             {error}
           </T>
         ) : null}
-        {connected ? <Button title="Disconnect" onPress={() => void disconnect()} /> : <Button dark title="Find display" onPress={() => wantDisplay.set(true)} />}
+        {connected ? (
+          <Button title="Disconnect" onPress={() => void disconnect()} />
+        ) : (
+          <Button strong title="Find display" onPress={() => wantDisplay.set(true)} />
+        )}
       </View>
-      <View style={{ borderTopWidth: 1, borderColor: t.line }}>
+      <View>
         <Row title="Power" right={<Pair a={["On", () => void go(setScreen(true))]} b={["Off", () => void go(setScreen(false))]} />} />
         <Slider
           label="Brightness"
@@ -60,7 +63,12 @@ export function Display() {
           title="Panel size"
           right={
             <View style={{ width: 200 }}>
-              <Segments label="Panel size" value={set.size} onChange={(size) => saveSettings({ size })} options={([16, 32, 64] as const).map((value) => ({ value, label: String(value) }))} />
+              <Segments
+                label="Panel size"
+                value={set.size}
+                onChange={(size) => saveSettings({ size })}
+                options={([16, 32, 64] as const).map((value) => ({ value, label: String(value) }))}
+              />
             </View>
           }
         />
@@ -110,7 +118,11 @@ export function Display() {
             ) : null
           }
         />
-        <Row title="Bluetooth log" detail="For finding problems" right={<Button title="Share" onPress={() => void Share.share({ message: log.get().join("\n") || "Nothing logged yet." })} />} />
+        <Row
+          title="Bluetooth log"
+          detail="For finding problems"
+          right={<Button title="Share" onPress={() => void Share.share({ message: log.get().join("\n") || "Nothing logged yet." })} />}
+        />
       </View>
     </ScrollView>
   );

@@ -1,5 +1,7 @@
-import { AtkinsonHyperlegibleNext_400Regular } from "@expo-google-fonts/atkinson-hyperlegible-next/400Regular";
-import { BarlowSemiCondensed_600SemiBold } from "@expo-google-fonts/barlow-semi-condensed/600SemiBold";
+import { Outfit_400Regular } from "@expo-google-fonts/outfit/400Regular";
+import { Outfit_500Medium } from "@expo-google-fonts/outfit/500Medium";
+import { Outfit_600SemiBold } from "@expo-google-fonts/outfit/600SemiBold";
+import Feather from "@expo/vector-icons/Feather";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
@@ -17,31 +19,40 @@ import { Sending } from "./src/screens/Sending";
 import { Slideshow } from "./src/screens/Slideshow";
 import { settings } from "./src/settings";
 import { useValue } from "./src/store";
-import { useTablet, useTheme } from "./src/theme";
-import { T, s } from "./src/ui";
+import { font, theme as t, useTablet } from "./src/theme";
+import { Icon, T, s, type IconName } from "./src/ui";
 import { checkForUpdate, sweepUpdates } from "./src/update";
 import { UpdatePrompt } from "./src/UpdatePrompt";
 
 const TABS = ["Create", "Modes", "Display"] as const;
 type Tab = (typeof TABS)[number];
+const ICONS: Record<Tab, IconName> = { Create: "plus-square", Modes: "sliders", Display: "monitor" };
 
 /** Which display, its state, and what this phone last sent. Never "now showing": the display can't say. */
 function Strip() {
-  const t = useTheme();
   const state = useValue(link);
   const last = useValue(lastSent);
   const { device } = useValue(settings);
   const name = state.kind === "connected" || state.kind === "connecting" ? state.name : (device?.name ?? "No display yet");
   const words = { none: "Not connected", scanning: "Searching", connecting: "Connecting", connected: "Connected" }[state.kind];
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${words}`} disabled={state.kind === "connected"} onPress={() => wantDisplay.set(true)} style={[a.strip, { backgroundColor: t.strip, borderColor: t.line }]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${name}, ${words}`}
+      disabled={state.kind === "connected"}
+      onPress={() => wantDisplay.set(true)}
+      style={a.strip}
+    >
       <View style={s.grow}>
         <T kind="row" numberOfLines={1}>
           {name}
         </T>
-        <T kind="small" soft>
-          {state.kind === "connected" ? "■" : "□"} {words}
-        </T>
+        <View style={a.state}>
+          <View style={[a.dot, { backgroundColor: state.kind === "connected" ? t.good : t.line }]} />
+          <T kind="small" color={state.kind === "connected" ? t.good : t.soft}>
+            {words}
+          </T>
+        </View>
       </View>
       {last ? (
         <>
@@ -79,7 +90,6 @@ function useToday() {
 }
 
 function Main() {
-  const t = useTheme();
   const tablet = useTablet();
   const today = useToday();
   const sending = useValue(job);
@@ -126,11 +136,12 @@ function Main() {
 
   const cover = sending.kind !== "idle" || finding;
   const nav = (
-    <View accessibilityRole="tablist" style={[tablet ? a.rail : a.bar, { borderColor: t.line }]}>
+    <View accessibilityRole="tablist" style={tablet ? a.rail : a.bar}>
       {TABS.map((name) => (
         <Pressable
           key={name}
           accessibilityRole="tab"
+          accessibilityLabel={name}
           accessibilityState={{ selected: tab === name }}
           onPress={() => {
             // Pressing the open tab goes back to its first page.
@@ -140,9 +151,10 @@ function Main() {
             }
             setTab(name);
           }}
-          style={[a.tab, { backgroundColor: tab === name ? t.ink : "transparent" }]}
+          style={[a.tab, { backgroundColor: tab === name ? t.pick : "transparent" }]}
         >
-          <T kind="row" color={tab === name ? t.wall : t.ink}>
+          <Icon name={ICONS[name]} color={tab === name ? t.onPick : t.soft} />
+          <T kind="small" color={tab === name ? t.onPick : t.soft} style={{ fontFamily: font.mid }}>
             {name}
           </T>
         </Pressable>
@@ -157,7 +169,19 @@ function Main() {
       <View style={cover ? { display: "none" } : { flex: 1, flexDirection: tablet ? "row" : "column" }}>
         {tablet ? nav : null}
         <View style={s.grow}>
-          {tab === "Create" ? source?.kind === "slideshow" ? <Slideshow today={today} back={() => setSource(null)} /> : source ? <Adjust source={source} today={today} back={() => setSource(null)} /> : <Create open={setSource} today={today} /> : tab === "Modes" ? <Modes mode={mode} setMode={setMode} /> : <Display />}
+          {tab === "Create" ? (
+            source?.kind === "slideshow" ? (
+              <Slideshow today={today} back={() => setSource(null)} />
+            ) : source ? (
+              <Adjust source={source} today={today} back={() => setSource(null)} />
+            ) : (
+              <Create open={setSource} today={today} />
+            )
+          ) : tab === "Modes" ? (
+            <Modes mode={mode} setMode={setMode} />
+          ) : (
+            <Display />
+          )}
         </View>
         {tablet ? null : nav}
       </View>
@@ -167,19 +191,33 @@ function Main() {
 }
 
 export default function App() {
-  const [loaded, failed] = useFonts({ BarlowSemiCondensed_600SemiBold, AtkinsonHyperlegibleNext_400Regular });
+  const [loaded, failed] = useFonts({ Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, ...Feather.font });
   if (!loaded && !failed) return null;
   return (
     <SafeAreaProvider>
-      <StatusBar style="auto" />
+      <StatusBar style="light" />
       <Main />
     </SafeAreaProvider>
   );
 }
 
 const a = StyleSheet.create({
-  strip: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingVertical: 8, borderBottomWidth: 1 },
-  bar: { flexDirection: "row", gap: 8, padding: 8, borderTopWidth: 1 },
-  rail: { width: 104, gap: 8, padding: 8, borderRightWidth: 1 },
-  tab: { flexGrow: 1, minHeight: 48, maxHeight: 56, borderRadius: 4, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
+  strip: {
+    minHeight: 64,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginHorizontal: 12,
+    marginVertical: 6,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 24,
+    backgroundColor: t.surface,
+    zIndex: 1,
+  },
+  state: { flexDirection: "row", alignItems: "center", gap: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  bar: { flexDirection: "row", gap: 4, marginHorizontal: 12, marginBottom: 8, marginTop: 4, padding: 5, borderRadius: 28, backgroundColor: t.surface },
+  rail: { width: 104, gap: 6, marginLeft: 12, marginBottom: 12, padding: 6, borderRadius: 28, backgroundColor: t.surface, zIndex: 1 },
+  tab: { flexGrow: 1, minHeight: 60, maxHeight: 72, gap: 3, borderRadius: 23, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
 });

@@ -4,13 +4,13 @@ import * as ImagePicker from "expo-image-picker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { sendPicture, sendSlides, type Picture } from "../job";
-import { Panel } from "../Panel";
+import { LitPage, Panel } from "../Panel";
 import { readPicture } from "../pictures";
 import { settings } from "../settings";
 import { addCountdown, addFiles, change, moveUp, remove, show, slideUri } from "../slides";
 import { useValue } from "../store";
-import { useTablet, useTheme } from "../theme";
-import { Back, Button, Row, Segments, T, s } from "../ui";
+import { theme as t, useTablet } from "../theme";
+import { Back, Button, IconButton, Row, Segments, T, s } from "../ui";
 
 /** 40 KB is the biggest upload proven on the real display. */
 const SLIDE_BUDGET = 48 * 1024;
@@ -18,10 +18,10 @@ const JOINED_BUDGET = 96 * 1024;
 const BYTES_A_SECOND = 12_500;
 const DELAYS = [5, 10, 30, 60, 300].map((value) => ({ value, label: value < 60 ? `${value} s` : `${value / 60} min` }));
 
+const NONE: Frame[] = [];
 type Ready = { key: string; picture: Picture } | { key: string; error: string };
 
 export function Slideshow({ today, back }: { today: Date; back: () => void }) {
-  const t = useTheme();
   const tablet = useTablet();
   const window = useWindowDimensions();
   const { size } = useValue(settings);
@@ -84,7 +84,14 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
     try {
       const r =
         from === "photos"
-          ? await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: false, quality: 1, allowsMultipleSelection: true, orderedSelection: true, selectionLimit: room })
+          ? await ImagePicker.launchImageLibraryAsync({
+              mediaTypes: ["images"],
+              allowsEditing: false,
+              quality: 1,
+              allowsMultipleSelection: true,
+              orderedSelection: true,
+              selectionLimit: room,
+            })
           : await DocumentPicker.getDocumentAsync({ type: "image/*", copyToCacheDirectory: true, multiple: true });
       const all = (r.assets ?? []).map((a) => ({ name: ("name" in a ? a.name : a.fileName) ?? "Picture", uri: a.uri }));
       if (all.length > room) setProblem(`The display holds ${SLOTS} pictures, so only the first ${room} were added.`);
@@ -114,13 +121,21 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
   const full = slides.length >= SLOTS;
   const width = Math.max(192, Math.floor(Math.min(tablet ? window.height - 320 : window.height * 0.32, 384) / size) * size);
   const main = (
-    <View style={[s.pad, { alignItems: "center" }]}>
+    <View style={[s.pad, { alignItems: "center", gap: 18 }]}>
       <Panel frames={current?.frames ?? []} size={size} width={width} label={current ? `Preview: ${current.name}` : "Empty preview"} />
       <Button
         go
         title="Send"
         disabled={!complete}
-        detail={!slides.length ? "Add some pictures" : failed ? "Remove the one that failed" : complete ? `${slides.length} pictures · ${joined ? "up to " : ""}${Math.ceil(bytes / 1024)} KB · about ${Math.max(1, Math.round(bytes / BYTES_A_SECOND))} s` : "Getting pictures ready"}
+        detail={
+          !slides.length
+            ? "Add some pictures"
+            : failed
+              ? "Remove the one that failed"
+              : complete
+                ? `${slides.length} pictures · ${joined ? "up to " : ""}${Math.ceil(bytes / 1024)} KB · about ${Math.max(1, Math.round(bytes / BYTES_A_SECOND))} s`
+                : "Getting pictures ready"
+        }
         onPress={go}
         style={{ alignSelf: "stretch" }}
       />
@@ -134,19 +149,25 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
         </T>
         <Segments label="Change every" value={seconds} onChange={(v) => change({ seconds: v })} options={DELAYS} />
       </View>
-      <View style={{ borderTopWidth: 1, borderColor: t.line }}>
+      <View>
         {slides.map((x, i) => {
           const r = ready[i];
           return (
             <Row
               key={x.id}
               title={`${i + 1}. ${x.name}`}
-              detail={!r ? "Getting ready" : "error" in r ? r.error : `${r.picture.frames.length === 1 ? "Still" : `${r.picture.frames.length} frames`} · ${Math.ceil(r.picture.gif.length / 1024)} KB`}
+              detail={
+                !r
+                  ? "Getting ready"
+                  : "error" in r
+                    ? r.error
+                    : `${r.picture.frames.length === 1 ? "Still" : `${r.picture.frames.length} frames`} · ${Math.ceil(r.picture.gif.length / 1024)} KB`
+              }
               left={<Panel frames={r && "picture" in r ? r.picture.frames : []} size={size} width={48} still label="" />}
               right={
                 <View style={c.actions}>
-                  <Button title="↑" label={`Move ${x.name} up`} disabled={i === 0} onPress={() => moveUp(i)} />
-                  <Button title="×" label={`Remove ${x.name}`} onPress={() => remove(x)} />
+                  <IconButton icon="arrow-up" label={`Move ${x.name} up`} disabled={i === 0} onPress={() => moveUp(i)} />
+                  <IconButton icon="x" label={`Remove ${x.name}`} onPress={() => remove(x)} />
                 </View>
               }
             />
@@ -189,7 +210,9 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
           ]}
         />
         <T kind="small" soft>
-          {joined ? "Use this if the display won't change pictures by itself. Long GIFs lose some frames." : "The display keeps up to 12 and changes them by itself."}
+          {joined
+            ? "Use this if the display won't change pictures by itself. Long GIFs lose some frames."
+            : "The display keeps up to 12 and changes them by itself."}
         </T>
       </View>
     </View>
@@ -199,14 +222,16 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
       <Back title="Slideshow" detail={`${slides.length} of ${SLOTS}`} onPress={back} />
       {tablet ? (
         <View style={c.panes}>
-          <ScrollView style={s.grow}>{main}</ScrollView>
-          <ScrollView style={[s.grow, { borderLeftWidth: 1, borderColor: t.line }]}>{list}</ScrollView>
+          <LitPage frames={current?.frames ?? NONE} size={size} width={width}>
+            {main}
+          </LitPage>
+          <ScrollView style={s.grow}>{list}</ScrollView>
         </View>
       ) : (
-        <ScrollView>
+        <LitPage frames={current?.frames ?? NONE} size={size} width={width}>
           {main}
           {list}
-        </ScrollView>
+        </LitPage>
       )}
     </View>
   );

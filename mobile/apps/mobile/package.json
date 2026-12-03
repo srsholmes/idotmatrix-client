@@ -1,11 +1,11 @@
 {
   "name": "@idm/mobile",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "main": "index.ts",
   "dependencies": {
-    "@expo-google-fonts/atkinson-hyperlegible-next": "^0.4.1",
-    "@expo-google-fonts/barlow-semi-condensed": "^0.4.1",
+    "@expo-google-fonts/outfit": "^0.4.3",
+    "@expo/vector-icons": "^15.0.2",
     "@idm/core": "workspace:*",
     "@shopify/react-native-skia": "2.6.2",
     "expo": "~57.0.26",

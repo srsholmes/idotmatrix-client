@@ -2,13 +2,12 @@ import { useEffect } from "react";
 import { ScrollView, View } from "react-native";
 import { VIRTUAL, connect, found, link, problem, scan } from "../ble";
 import { useValue } from "../store";
-import { useTheme } from "../theme";
+import { theme as t } from "../theme";
 import { Back, Button, Row, T, s } from "../ui";
 
 const signal = (rssi: number | null) => (rssi === null ? "" : rssi > -70 ? "Strong signal" : rssi > -85 ? "Fair signal" : "Weak signal");
 
 export function Find({ back }: { back: () => void }) {
-  const t = useTheme();
   const state = useValue(link);
   const list = useValue(found);
   const error = useValue(problem);
@@ -33,7 +32,7 @@ export function Find({ back }: { back: () => void }) {
           </T>
         </View>
         {list.map((d) => (
-          <Row key={d.id} title={d.name} detail={signal(d.rssi)} right={<Button dark title="Connect" disabled={busy} onPress={() => void connect(d)} />} />
+          <Row key={d.id} title={d.name} detail={signal(d.rssi)} right={<Button strong title="Connect" disabled={busy} onPress={() => void connect(d)} />} />
         ))}
         {error ? (
           <T color={t.bad} accessibilityLiveRegion="polite" style={s.pad}>

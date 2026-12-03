@@ -83,7 +83,11 @@ const sent = (label: string, p: Picture) => lastSent.set({ label, at: new Date()
 
 export async function sendPicture(picture: Picture): Promise<boolean> {
   if (!(await begin(picture))) return false;
-  const ok = await run([picture], () => ({}), () => void sendPicture(picture));
+  const ok = await run(
+    [picture],
+    () => ({}),
+    () => void sendPicture(picture),
+  );
   if (ok) sent(picture.name, picture);
   return ok;
 }

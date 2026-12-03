@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { useValue } from "./store";
-import { useTheme } from "./theme";
+import { theme as t } from "./theme";
 import { Button, T } from "./ui";
 import { install, later, update, type UpdateState } from "./update";
 
@@ -14,17 +14,21 @@ function words(u: Exclude<UpdateState, { kind: "idle" }>): string {
 }
 
 export function UpdatePrompt() {
-  const t = useTheme();
   const u = useValue(update);
   if (u.kind === "idle") return null;
   return (
     <View style={c.scrim} accessibilityViewIsModal>
-      <View style={[c.card, { backgroundColor: t.wall, borderColor: t.line }]}>
+      <View style={c.card}>
         <T kind="title" accessibilityRole="header">
           Update ready
         </T>
         <T>{words(u)}</T>
-        <Button go title={u.kind === "failed" ? "Try again" : "Update"} disabled={u.kind === "downloading" || u.kind === "installing"} onPress={() => void install()} />
+        <Button
+          go
+          title={u.kind === "failed" ? "Try again" : "Update"}
+          disabled={u.kind === "downloading" || u.kind === "installing"}
+          onPress={() => void install()}
+        />
         {u.kind === "available" || u.kind === "failed" ? <Button title="Later" onPress={later} /> : null}
       </View>
     </View>
@@ -32,6 +36,6 @@ export function UpdatePrompt() {
 }
 
 const c = StyleSheet.create({
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: "#000A", alignItems: "center", justifyContent: "center", padding: 20 },
-  card: { width: "100%", maxWidth: 440, gap: 12, padding: 20, borderWidth: 1, borderRadius: 4 },
+  scrim: { ...StyleSheet.absoluteFill, zIndex: 2, backgroundColor: "#000A", alignItems: "center", justifyContent: "center", padding: 20 },
+  card: { width: "100%", maxWidth: 440, gap: 12, padding: 24, borderRadius: 32, backgroundColor: t.sheet },
 });

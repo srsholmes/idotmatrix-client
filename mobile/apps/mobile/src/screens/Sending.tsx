@@ -1,11 +1,14 @@
 import { ScrollView, View, useWindowDimensions } from "react-native";
 import { cancel, job, type Failure, type Job } from "../job";
-import { Panel } from "../Panel";
-import { useTablet, useTheme } from "../theme";
+import { LitPanel } from "../Panel";
+import { theme as t, useTablet } from "../theme";
 import { Button, T, s } from "../ui";
 
 const FAILED: Record<Failure, [string, string]> = {
-  refused: ["The display refused the picture", "Try again. If it keeps happening, try a still picture, or check that the size under Display matches your panel."],
+  refused: [
+    "The display refused the picture",
+    "Try again. If it keeps happening, try a still picture, or check that the size under Display matches your panel.",
+  ],
   noSpace: ["The display has no space for it", "Try a still picture or a shorter GIF."],
   timeout: ["The display stopped answering", "Move closer to the display and try again."],
   link: ["The connection was lost", "Check that the display is plugged in, move closer and try again."],
@@ -14,7 +17,6 @@ const FAILED: Record<Failure, [string, string]> = {
 
 /** Covers the app while a picture is on its way, and says how it ended. */
 export function Sending({ state, done }: { state: Exclude<Job, { kind: "idle" }>; done: () => void }) {
-  const t = useTheme();
   const tablet = useTablet();
   const window = useWindowDimensions();
   const { picture } = state;
@@ -24,14 +26,14 @@ export function Sending({ state, done }: { state: Exclude<Job, { kind: "idle" }>
   const title = state.kind === "connecting" ? "Connecting" : state.kind === "sending" ? "Sending" : state.kind === "sent" ? "Sent" : FAILED[state.reason][0];
   return (
     <ScrollView contentContainerStyle={[s.pad, { gap: 16, width: "100%", maxWidth: tablet ? 560 : undefined, alignSelf: "center" }]}>
-      <View>
+      <View style={{ zIndex: 1 }}>
         <T kind="title" accessibilityRole="header" accessibilityLiveRegion="polite">
           {title}
         </T>
         <T soft>{state.kind === "sending" && state.step ? `${state.step}: ${picture.name}` : picture.name}</T>
       </View>
       <View style={{ alignSelf: "center", opacity: state.kind === "failed" ? 0.4 : 1 }}>
-        <Panel frames={picture.frames} size={picture.size} width={width} part={part} still={state.kind !== "sent"} label={picture.name} />
+        <LitPanel frames={picture.frames} size={picture.size} width={width} part={part} still={state.kind !== "sent"} label={picture.name} />
       </View>
       {state.kind === "connecting" || state.kind === "sending" ? (
         <>
@@ -39,8 +41,8 @@ export function Sending({ state, done }: { state: Exclude<Job, { kind: "idle" }>
             <T kind="huge">{Math.round(part * 100)}%</T>
             <T soft>{state.kind === "sending" && state.secondsLeft !== null ? `about ${state.secondsLeft} s left` : ""}</T>
           </View>
-          <View style={{ height: 8, backgroundColor: t.line }}>
-            <View style={{ height: 8, width: `${part * 100}%`, backgroundColor: t.go }} />
+          <View style={{ height: 10, borderRadius: 5, backgroundColor: t.line }}>
+            <View style={{ height: 10, borderRadius: 5, width: `${part * 100}%`, backgroundColor: t.go }} />
           </View>
           <T soft>Keep the app open until it finishes.</T>
           <Button title="Cancel" onPress={cancel} />
@@ -49,7 +51,7 @@ export function Sending({ state, done }: { state: Exclude<Job, { kind: "idle" }>
         <>
           <T>{state.confirmed ? "The display confirmed it." : "Sent, but the display didn't confirm it. Check the display."}</T>
           <Button
-            dark
+            strong
             title="Done"
             onPress={() => {
               close();

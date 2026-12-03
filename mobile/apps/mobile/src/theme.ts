@@ -1,10 +1,25 @@
-import { useColorScheme, useWindowDimensions } from "react-native";
+import { useWindowDimensions } from "react-native";
 
-const light = { wall: "#D9DFDB", strip: "#CFD6D2", ink: "#171B19", soft: "#46504B", line: "#BEC7C2", field: "#E6EBE8", go: "#F2B92B", onGo: "#171B19", bad: "#961F16" };
-const dark: typeof light = { wall: "#343D39", strip: "#2C3431", ink: "#F0F3F1", soft: "#BAC4BF", line: "#4B5651", field: "#3E4844", go: "#F2B92B", onGo: "#171B19", bad: "#FFB0A6" };
-export type Theme = typeof light;
-
-export const useTheme = () => (useColorScheme() === "dark" ? dark : light);
+/** "Afterglow": a warm, dark room lit by the picture. One theme, day and night. */
+export const theme = {
+  wall: "#14100D",
+  /** Cards and quiet controls. */
+  surface: "rgba(255,232,206,0.08)",
+  raised: "rgba(255,232,206,0.12)",
+  /** Dialogs, which need to hide what is behind them. */
+  sheet: "#271F19",
+  ink: "#FBF3E9",
+  soft: "#CBBDAD",
+  line: "rgba(255,232,206,0.2)",
+  go: "#F6A623",
+  onGo: "#1C1206",
+  /** Selected things. */
+  pick: "rgba(246,166,35,0.24)",
+  onPick: "#FFCB73",
+  good: "#8EDBA0",
+  bad: "#FFB0A0",
+  led: "#0A0807",
+};
 export const useTablet = () => useWindowDimensions().width >= 700;
 
-export const font = { head: "BarlowSemiCondensed_600SemiBold", text: "AtkinsonHyperlegibleNext_400Regular" };
+export const font = { head: "Outfit_600SemiBold", mid: "Outfit_500Medium", text: "Outfit_400Regular" };

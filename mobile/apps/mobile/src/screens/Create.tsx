@@ -7,13 +7,12 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Panel } from "../Panel";
 import { recents, sourceUri, thumbUri } from "../recents";
 import { useValue } from "../store";
-import { useTablet, useTheme } from "../theme";
+import { theme as t, useTablet } from "../theme";
 import { Row, T, s } from "../ui";
 
 export type Source = { kind: "file"; name: string; uri: string } | { kind: "christmas" } | { kind: "slideshow" };
 
 export function Create({ open, today }: { open: (s: Source) => void; today: Date }) {
-  const t = useTheme();
   const tablet = useTablet();
   const list = useValue(recents);
   const [problem, setProblem] = useState("");
@@ -39,10 +38,15 @@ export function Create({ open, today }: { open: (s: Source) => void; today: Date
       <T kind="title" accessibilityRole="header" style={c.title}>
         Create
       </T>
-      <View style={{ borderTopWidth: 1, borderColor: t.line }}>
+      <View>
         <Row title="Photos" detail="GIFs and pictures from your gallery" onPress={() => void pick("photos")} />
         <Row title="Files" detail="GIF, PNG or JPG saved on this device" onPress={() => void pick("files")} />
-        <Row title="Christmas countdown" detail={`Today: ${countdownText(today).toLowerCase()}`} left={<Panel frames={tree} size={64} width={48} still label="Christmas tree" />} onPress={() => open({ kind: "christmas" })} />
+        <Row
+          title="Christmas countdown"
+          detail={`Today: ${countdownText(today).toLowerCase()}`}
+          left={<Panel frames={tree} size={64} width={48} still label="Christmas tree" />}
+          onPress={() => open({ kind: "christmas" })}
+        />
         <Row title="Slideshow" detail="Several pictures or GIFs, one after another" onPress={() => open({ kind: "slideshow" })} />
       </View>
       {problem ? (
@@ -60,7 +64,13 @@ export function Create({ open, today }: { open: (s: Source) => void; today: Date
       {list.length ? (
         <View style={c.grid}>
           {list.map((r) => (
-            <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`${r.name}, sent before`} onPress={() => open({ kind: "file", name: r.name, uri: sourceUri(r) })} style={c.tile}>
+            <Pressable
+              key={r.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${r.name}, sent before`}
+              onPress={() => open({ kind: "file", name: r.name, uri: sourceUri(r) })}
+              style={c.tile}
+            >
               <Image source={{ uri: thumbUri(r) }} style={c.thumb} contentFit="contain" allowDownscaling={false} />
               <T kind="small" soft numberOfLines={1}>
                 {r.name}
@@ -83,17 +93,17 @@ export function Create({ open, today }: { open: (s: Source) => void; today: Date
   }
   return (
     <View style={c.panes}>
-      <ScrollView style={[c.left, { borderColor: t.line }]}>{sources}</ScrollView>
+      <ScrollView style={c.left}>{sources}</ScrollView>
       <ScrollView style={s.grow}>{recent}</ScrollView>
     </View>
   );
 }
 
 const c = StyleSheet.create({
-  title: { paddingHorizontal: 20, paddingVertical: 12 },
+  title: { paddingHorizontal: 16, paddingVertical: 12 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
-  tile: { width: 96 },
-  thumb: { width: 96, height: 96, backgroundColor: "#0B0C0C" },
+  tile: { width: 96, gap: 4 },
+  thumb: { width: 96, height: 96, borderRadius: 22, backgroundColor: t.led },
   panes: { flex: 1, flexDirection: "row" },
-  left: { flexGrow: 0, width: 340, borderRightWidth: 1 },
+  left: { flexGrow: 0, width: 360 },
 });

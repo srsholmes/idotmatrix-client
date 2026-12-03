@@ -1,11 +1,24 @@
-import { black, drawText, parseHex, setClock, setCountdown, setEffect, setFullscreenColor, setScoreboard, setStopwatch, setTime, type Frame, type Rgb } from "@idm/core";
+import {
+  black,
+  drawText,
+  parseHex,
+  setClock,
+  setCountdown,
+  setEffect,
+  setFullscreenColor,
+  setScoreboard,
+  setStopwatch,
+  setTime,
+  type Frame,
+  type Rgb,
+} from "@idm/core";
 import { useMemo, useState, type ReactNode } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { ensureConnected, send } from "../ble";
 import { noteMode, wantDisplay } from "../job";
-import { Panel } from "../Panel";
-import { useTablet, useTheme } from "../theme";
-import { Back, Button, COLOURS, Row, Segments, Slider, Swatches, T, Toggle, s } from "../ui";
+import { LitPage, Panel } from "../Panel";
+import { theme as t, useTablet } from "../theme";
+import { Back, Button, COLOURS, COLOUR_NAMES, Icon, Row, Segments, Slider, Swatches, T, Toggle, s } from "../ui";
 
 const rgb = (hex: string): Rgb => parseHex(hex) ?? { r: 255, g: 255, b: 255 };
 async function go(label: string, ...packets: Uint8Array[]) {
@@ -33,19 +46,17 @@ const stripes = (colours: string[]): Frame[] => {
 };
 const two = (n: number) => String(n).padStart(2, "0");
 
-function Detail({ frames, children }: { frames?: Frame[]; children: ReactNode }) {
+function Detail({ frames, children }: { frames: Frame[]; children: ReactNode }) {
   return (
-    <ScrollView>
-      {frames ? (
-        <View style={[s.pad, { alignItems: "center" }]}>
-          <Panel frames={frames} size={64} width={256} label="Example" />
-          <T kind="small" soft>
-            Example. The display draws its own version.
-          </T>
-        </View>
-      ) : null}
+    <LitPage frames={frames} size={64} width={256}>
+      <View style={[s.pad, { alignItems: "center" }]}>
+        <Panel frames={frames} size={64} width={256} label="Example" />
+        <T kind="small" soft>
+          Example. The display draws its own version.
+        </T>
+      </View>
       {children}
-    </ScrollView>
+    </LitPage>
   );
 }
 
@@ -56,7 +67,10 @@ function Clock() {
   const [hour24, setHour24] = useState(true);
   const now = new Date();
   const hours = hour24 ? two(now.getHours()) : String(now.getHours() % 12 || 12);
-  const frames = words([[`${hours}:${two(now.getMinutes())}`, 20, hex, 3], ...(showDate ? ([[`${two(now.getDate())}-${two(now.getMonth() + 1)}`, 44, hex, 2]] as [string, number, string, number][]) : [])]);
+  const frames = words([
+    [`${hours}:${two(now.getMinutes())}`, 20, hex, 3],
+    ...(showDate ? ([[`${two(now.getDate())}-${two(now.getMonth() + 1)}`, 44, hex, 2]] as [string, number, string, number][]) : []),
+  ]);
   return (
     <Detail frames={frames}>
       <View style={s.pad}>
@@ -64,7 +78,13 @@ function Clock() {
           Style
         </T>
         {[0, 4].map((from) => (
-          <Segments key={from} label="Clock style" value={style} onChange={setStyle} options={[0, 1, 2, 3].map((i) => ({ value: from + i, label: String(from + i + 1) }))} />
+          <Segments
+            key={from}
+            label="Clock style"
+            value={style}
+            onChange={setStyle}
+            options={[0, 1, 2, 3].map((i) => ({ value: from + i, label: String(from + i + 1) }))}
+          />
         ))}
         <T kind="label" soft>
           Colour
@@ -86,20 +106,33 @@ function Effects() {
   const [style, setStyle] = useState(0);
   const [colours, setColours] = useState(["#FF3C32", "#FFC83C", "#3C8CFF"]);
   const toggle = (hex: string) => setColours((c) => (c.includes(hex) ? (c.length > 2 ? c.filter((v) => v !== hex) : c) : c.length < 7 ? [...c, hex] : c));
-  const t = useTheme();
   return (
     <Detail frames={stripes(colours)}>
       {EFFECTS.map((name, i) => (
-        <Row key={name} title={name} selected={i === style} right={i === style ? <T kind="row">✓</T> : <View />} onPress={() => setStyle(i)} />
+        <Row
+          key={name}
+          title={name}
+          selected={i === style}
+          right={i === style ? <Icon name="check" color={t.onPick} /> : <View />}
+          onPress={() => setStyle(i)}
+        />
       ))}
       <View style={s.pad}>
         <T kind="label" soft>
           Colours, 2 to 7
         </T>
         <View style={m.chips}>
-          {COLOURS.map((hex) => (
-            <View key={hex} style={{ borderWidth: 3, borderRadius: 6, borderColor: colours.includes(hex) ? t.ink : "transparent" }}>
-              <Button title={colours.includes(hex) ? "✓" : " "} onPress={() => toggle(hex)} style={{ backgroundColor: hex, borderColor: t.line, width: 52 }} />
+          {COLOURS.map((hex, i) => (
+            <View key={hex} style={{ borderWidth: 2.5, padding: 3, borderRadius: 30, borderColor: colours.includes(hex) ? t.ink : "transparent" }}>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityLabel={COLOUR_NAMES[i]}
+                accessibilityState={{ checked: colours.includes(hex) }}
+                onPress={() => toggle(hex)}
+                style={[m.chip, { backgroundColor: hex }]}
+              >
+                {colours.includes(hex) ? <Icon name="check" color={t.onGo} /> : null}
+              </Pressable>
             </View>
           ))}
         </View>
@@ -182,7 +215,7 @@ function Scoreboard() {
               <T kind="row">{side}</T>
               <T kind="huge">{score[i]}</T>
             </View>
-            <Button dark title={`${side} +1`} onPress={() => (i ? change(a, b + 1) : change(a + 1, b))} style={{ minHeight: 88 }} />
+            <Button strong title={`${side} +1`} onPress={() => (i ? change(a, b + 1) : change(a + 1, b))} style={{ minHeight: 88 }} />
             <Button title={`${side} −1`} onPress={() => (i ? change(a, b - 1) : change(a - 1, b))} />
           </View>
         ))}
@@ -201,25 +234,41 @@ const MODES = [
   { id: "colour", title: "Colour", detail: "The whole display in one colour", Screen: Colour, thumb: () => solid("#FF783C") },
   { id: "countdown", title: "Countdown", detail: "Counts down to zero", Screen: Countdown, thumb: () => words([["04:59", 24, "#FF8C28", 3]]) },
   { id: "stopwatch", title: "Stopwatch", detail: "Counts up from zero", Screen: Stopwatch, thumb: () => words([["00:42", 24, "#46DC64", 3]]) },
-  { id: "scoreboard", title: "Scoreboard", detail: "Two scores in big numbers", Screen: Scoreboard, thumb: () => words([["3", 20, "#FF3C32", 5, 16], ["2", 20, "#3C8CFF", 5, 48]]) },
+  {
+    id: "scoreboard",
+    title: "Scoreboard",
+    detail: "Two scores in big numbers",
+    Screen: Scoreboard,
+    thumb: () =>
+      words([
+        ["3", 20, "#FF3C32", 5, 16],
+        ["2", 20, "#3C8CFF", 5, 48],
+      ]),
+  },
 ] as const;
 
 export function Modes({ mode, setMode }: { mode: string | null; setMode: (m: string | null) => void }) {
-  const t = useTheme();
   const tablet = useTablet();
   const thumbs = useMemo(() => MODES.map((x) => x.thumb()), []);
   const current = MODES.find((x) => x.id === mode) ?? (tablet ? MODES[0] : null);
   const list = (
-    <ScrollView style={tablet ? [m.left, { borderColor: t.line }] : undefined}>
+    <ScrollView style={tablet ? m.left : undefined}>
       <View style={[s.pad, { gap: 2 }]}>
         <T kind="title" accessibilityRole="header">
           Modes
         </T>
         <T soft>Built into the display. Nothing to upload.</T>
       </View>
-      <View style={{ borderTopWidth: 1, borderColor: t.line }}>
+      <View>
         {MODES.map((x, i) => (
-          <Row key={x.id} title={x.title} detail={x.detail} selected={tablet && x === current} left={<Panel frames={thumbs[i] ?? []} size={64} width={48} still label="" />} onPress={() => setMode(x.id)} />
+          <Row
+            key={x.id}
+            title={x.title}
+            detail={x.detail}
+            selected={tablet && x === current}
+            left={<Panel frames={thumbs[i] ?? []} size={64} width={48} still label="" />}
+            onPress={() => setMode(x.id)}
+          />
         ))}
       </View>
     </ScrollView>
@@ -242,4 +291,9 @@ export function Modes({ mode, setMode }: { mode: string | null; setMode: (m: str
     </View>
   );
 }
-const m = StyleSheet.create({ chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 }, panes: { flex: 1, flexDirection: "row" }, left: { flexGrow: 0, width: 340, borderRightWidth: 1 } });
+const m = StyleSheet.create({
+  chip: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  panes: { flex: 1, flexDirection: "row" },
+  left: { flexGrow: 0, width: 360 },
+});

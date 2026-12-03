@@ -37,7 +37,12 @@ export async function readPicture(uri: string, o: DecodeOptions): Promise<{ byte
     const first = await ImageManipulator.manipulate(uri).renderAsync();
     const { width, height } = first;
     const edge = Math.max(width, height);
-    const resized = edge <= MAX_EDGE ? first : await ImageManipulator.manipulate(uri).resize(width >= height ? { width: MAX_EDGE } : { height: MAX_EDGE }).renderAsync();
+    const resized =
+      edge <= MAX_EDGE
+        ? first
+        : await ImageManipulator.manipulate(uri)
+            .resize(width >= height ? { width: MAX_EDGE } : { height: MAX_EDGE })
+            .renderAsync();
     const saved = await resized.saveAsync({ format: SaveFormat.PNG });
     const file = new File(saved.uri);
     image = pixels(await file.bytes());
