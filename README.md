@@ -2,7 +2,7 @@
 
 Control iDotMatrix programmable pixel art LED displays (16x16, 32x32, 64x64) over Bluetooth Low Energy.
 
-Includes a **Rust CLI** for direct terminal use and a **Tauri desktop app** with a full GUI.
+Includes a **Rust CLI** for direct terminal use, a **Tauri desktop app** with a full GUI, and a **React Native app** for Android phones and tablets (see [Mobile App](#mobile-app-react-native)).
 
 ![iDotMatrix Client - Desktop app with 64x64 LED display](./docs/demo.jpg)
 
@@ -255,6 +255,92 @@ bun run tauri build
 - Speed control
 - Device reset and password management
 
+## Mobile App (React Native)
+
+Send pictures and GIFs to the display from an Android phone or tablet. It talks to the display directly over Bluetooth, with no account and no cloud. It lives in `mobile/`, its own Bun workspace, and shares no code with the desktop app.
+
+| Create | Adjust and send | Slideshow |
+|---|---|---|
+| <img src="./docs/mobile/screenshots/create.png" alt="Create screen: Photos, Files, Christmas countdown, Slideshow and recently sent pictures" width="240"> | <img src="./docs/mobile/screenshots/adjust.png" alt="Adjust screen: a rocket GIF previewed as LEDs, with fit and scaling options" width="240"> | <img src="./docs/mobile/screenshots/slideshow.png" alt="Slideshow screen: four pictures changing every 10 seconds" width="240"> |
+| **Modes** | **Clock** | **Display settings** |
+| <img src="./docs/mobile/screenshots/modes.png" alt="Modes screen: clock, effects, colour, countdown, stopwatch and scoreboard" width="240"> | <img src="./docs/mobile/screenshots/clock.png" alt="Clock screen: style, colour and date options" width="240"> | <img src="./docs/mobile/screenshots/display.png" alt="Display screen: power, brightness, panel size, flip, freeze and speed" width="240"> |
+
+On a tablet, the preview and the controls sit side by side:
+
+<img src="./docs/mobile/screenshots/tablet-slideshow.png" alt="Slideshow on a tablet, preview on the left and settings on the right" width="720">
+
+### What it does
+
+- **Photos and Files**: pick a PNG, JPG or GIF, see it as LEDs, then fit, fill or crop it. Smooth or pixel-art scaling, brightness, contrast, saturation and dithering.
+- **Slideshow**: up to 12 pictures and GIFs with a delay from 5 seconds to 5 minutes. Sending one replaces everything saved in the display's 12 slots. If your display doesn't change pictures by itself, choose "One long GIF".
+- **Christmas countdown**: today's tree and "N DAYS TO GO!". Send it again each day.
+- **Modes**: clock, effects, colour, countdown, stopwatch and scoreboard.
+- **Display**: power, brightness, panel size (16, 32 or 64), flip, freeze, speed, time and reset.
+- **Virtual display**: try the app without any hardware.
+
+Not built yet: GIF search, a pixel editor, scrolling text and the display password. So far it has been tested mostly on an Android emulator. Uploads have been confirmed on one real 64x64 display, but slideshow cycling hasn't. The iOS project settings are there, but the app has never been built for iPhone.
+
+### Build and install (Android)
+
+You need:
+
+- [Bun](https://bun.sh)
+- JDK 17, with `JAVA_HOME` pointing to it
+- The Android SDK (it comes with [Android Studio](https://developer.android.com/studio)), with `ANDROID_HOME` pointing to it, for example `~/Library/Android/sdk` on a Mac
+- A phone with USB debugging on, or an emulator
+
+```bash
+cd mobile
+bun install
+
+# Generate the Android project and build the APK
+cd apps/mobile
+bunx expo prebuild --platform android --no-install
+cd android
+./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+
+# Install it on the connected phone
+"$ANDROID_HOME/platform-tools/adb" install -r app/build/outputs/apk/release/app-release.apk
+```
+
+`arm64-v8a` suits almost every recent phone. Leave the `-P` option out to build for all of them, including Intel emulators. You can also copy the APK to the phone and open it there.
+
+Then open the app, tap **No display yet** at the top, and allow Bluetooth. The display takes one connection at a time, so close the official iDotMatrix app first. If your panel isn't 64x64, set its size under **Display**.
+
+The APK is signed with React Native's standard debug key, which is public. That is fine for your own devices, but use your own key before sharing builds with anyone.
+
+### In-app updates (optional)
+
+If you change the app often, it can update itself from your own computer instead of being installed by cable. Skip this if you don't need it: an app built with the steps above never looks for updates.
+
+| File | What it does |
+|---|---|
+| `mobile/scripts/release-apk.sh` | Builds the APK with a version number higher than the last one, then puts it in `mobile/apps/server/data/` for the update server. `--no-publish` only builds it |
+| `mobile/apps/server/server.ts` | A small server on port 8792 that offers the newest APK and nothing else |
+| `mobile/apps/server/install-launchd.sh` | macOS: starts the server at login and keeps it running |
+
+```bash
+cd mobile
+bun apps/server/server.ts        # leave this running, or use install-launchd.sh
+./scripts/release-apk.sh         # in another terminal, for each new version
+```
+
+Install the first build by hand. After that the app checks when you open it and shows **Update ready** when there is a newer build. Android asks you to allow installs from the app the first time, and to confirm each update.
+
+- `release-apk.sh` is written for macOS. It builds your computer's home network address (and Tailscale address, if you have one) into the APK. Set `IDM_UPDATE_URLS=http://192.168.1.20:8792` to choose the address yourself.
+- Updates use plain HTTP and the public debug key, so only run the server on a network you trust. Don't publish these APKs, because they contain your addresses.
+
+### Development
+
+```bash
+cd mobile
+bun run test         # protocol, GIF and slideshow tests
+bun run typecheck
+bun fmt
+```
+
+`mobile/packages/core` holds the display protocol and the GIF code, ported from the Rust CLI. `mobile/apps/mobile` is the Expo app. The plan and the original designs are in `docs/mobile/`.
+
 ## Project Structure
 
 ```
@@ -273,6 +359,10 @@ src/                React frontend (Tauri app)
   hooks/            useDevice, useSidecar
   lib/              Sidecar wrapper, types, constants
 src-tauri/          Tauri backend
+mobile/             React Native app (own Bun workspace)
+  apps/mobile/      Expo app
+  apps/server/      Optional update server
+  packages/core/    Display protocol, GIF and slideshow code
 scripts/            Sidecar build + pixel streaming scripts (see Scripts)
 examples/gifs/      Ready-to-upload example GIFs
 ```
