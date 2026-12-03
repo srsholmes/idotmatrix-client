@@ -43,3 +43,7 @@ src-tauri/binaries/
 mobile/**/.expo
 mobile/apps/mobile/android
 mobile/apps/mobile/ios
+
+# Android builds: make your own, see the README
+*.apk
+*.aab

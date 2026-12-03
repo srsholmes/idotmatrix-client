@@ -282,6 +282,8 @@ Not built yet: GIF search, a pixel editor, scrolling text and the display passwo
 
 ### Build and install (Android)
 
+There is no APK to download, and git ignores APK files. You build your own:
+
 You need:
 
 - [Bun](https://bun.sh)
@@ -308,6 +310,21 @@ cd android
 Then open the app, tap **No display yet** at the top, and allow Bluetooth. The display takes one connection at a time, so close the official iDotMatrix app first. If your panel isn't 64x64, set its size under **Display**.
 
 The APK is signed with React Native's standard debug key, which is public. That is fine for your own devices, but use your own key before sharing builds with anyone.
+
+### GIPHY key (optional)
+
+The app works without one. The key is for GIF search, which isn't built yet, so today it changes nothing.
+
+1. Create a free key at [developers.giphy.com](https://developers.giphy.com/).
+2. Put it in a new file, `mobile/apps/mobile/.env`, which git ignores:
+
+   ```
+   EXPO_PUBLIC_GIPHY_API_KEY=your_key_here
+   ```
+
+3. Build the APK again. The key is read at build time.
+
+The key ends up inside the APK, where anyone who has the file can read it. Don't share an APK built with your key.
 
 ### In-app updates (optional)
 
