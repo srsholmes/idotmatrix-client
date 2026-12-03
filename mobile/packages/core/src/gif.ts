@@ -9,19 +9,28 @@ export interface Frame {
 export type Fit = "contain" | "cover";
 export type Scaling = "auto" | "smooth" | "nearest";
 
+/** Which part of a cover-fitted picture shows: x and y from 0 (left/top) to 1 (right/bottom), zoom from 1. */
+export interface Crop {
+  x: number;
+  y: number;
+  zoom: number;
+}
+export const CENTRE: Crop = { x: 0.5, y: 0.5, zoom: 1 };
+
 export const LIMITS = { bytes: 10 * 1024 * 1024, pixels: 1_000_000, frames: 300 };
 
 export class PictureError extends Error {}
 
 /** Resize RGBA into an opaque size x size square on black. Transparency is composited over black. */
-export function resizeToSquare(src: Uint8Array, w: number, h: number, size: number, fit: Fit, scaling: Scaling): Uint8Array {
+export function resizeToSquare(src: Uint8Array, w: number, h: number, size: number, fit: Fit, scaling: Scaling, crop: Crop = CENTRE): Uint8Array {
   const out = new Uint8Array(size * size * 4);
   for (let i = 3; i < out.length; i += 4) out[i] = 255;
-  const scale = fit === "contain" ? Math.min(size / w, size / h) : Math.max(size / w, size / h);
+  const scale = fit === "contain" ? Math.min(size / w, size / h) : Math.max(size / w, size / h) * Math.max(1, crop.zoom);
   const dw = Math.max(1, Math.round(w * scale));
   const dh = Math.max(1, Math.round(h * scale));
-  const ox = Math.floor((size - dw) / 2);
-  const oy = Math.floor((size - dh) / 2);
+  const at = fit === "contain" ? CENTRE : crop;
+  const ox = Math.floor((size - dw) * at.x);
+  const oy = Math.floor((size - dh) * at.y);
   // Averaging only means something when shrinking; enlarged art stays crisp.
   const smooth = scaling !== "nearest" && scale < 1;
   for (let y = Math.max(0, oy); y < Math.min(size, oy + dh); y++) {
@@ -66,6 +75,7 @@ export interface DecodeOptions {
   size: number;
   fit: Fit;
   scaling: Scaling;
+  crop?: Crop;
   onProgress?: (done: number, total: number) => void;
   isCancelled?: () => boolean;
 }
@@ -96,7 +106,7 @@ export async function decodeGif(bytes: Uint8Array, o: DecodeOptions): Promise<Fr
       throw new PictureError("This GIF is damaged.");
     }
     // Browsers treat 0 and 1 hundredths as 100 ms; people expect the same here.
-    frames.push({ rgba: resizeToSquare(canvas, width, height, o.size, o.fit, o.scaling), delayMs: info.delay <= 1 ? 100 : info.delay * 10 });
+    frames.push({ rgba: resizeToSquare(canvas, width, height, o.size, o.fit, o.scaling, o.crop), delayMs: info.delay <= 1 ? 100 : info.delay * 10 });
     if (before) canvas.set(before);
     else if (info.disposal === 2) {
       for (let y = info.y; y < info.y + info.height; y++) canvas.fill(0, (y * width + info.x) * 4, (y * width + info.x + info.width) * 4);

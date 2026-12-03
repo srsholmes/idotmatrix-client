@@ -1,0 +1,98 @@
+import { christmasFrames, countdownText } from "@idm/core";
+import * as DocumentPicker from "expo-document-picker";
+import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
+import { useMemo, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Panel } from "../Panel";
+import { recents, sourceUri, thumbUri } from "../recents";
+import { useValue } from "../store";
+import { useTablet, useTheme } from "../theme";
+import { Row, T, s } from "../ui";
+
+export type Source = { kind: "file"; name: string; uri: string } | { kind: "christmas" };
+
+export function Create({ open, today }: { open: (s: Source) => void; today: Date }) {
+  const t = useTheme();
+  const tablet = useTablet();
+  const list = useValue(recents);
+  const [problem, setProblem] = useState("");
+  const tree = useMemo(() => christmasFrames(today).slice(0, 1), [today]);
+
+  async function pick(from: "photos" | "files") {
+    setProblem("");
+    try {
+      // No editing and full quality: either would turn a GIF into a still.
+      const r =
+        from === "photos"
+          ? await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: false, quality: 1 })
+          : await DocumentPicker.getDocumentAsync({ type: "image/*", copyToCacheDirectory: true });
+      const a = r.assets?.[0];
+      if (a) open({ kind: "file", name: ("name" in a ? a.name : a.fileName) ?? "Picture", uri: a.uri });
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  const sources = (
+    <View>
+      <T kind="title" accessibilityRole="header" style={c.title}>
+        Create
+      </T>
+      <View style={{ borderTopWidth: 1, borderColor: t.line }}>
+        <Row title="Photos" detail="GIFs and pictures from your gallery" onPress={() => void pick("photos")} />
+        <Row title="Files" detail="GIF, PNG or JPG saved on this device" onPress={() => void pick("files")} />
+        <Row title="Christmas countdown" detail={`Today: ${countdownText(today).toLowerCase()}`} left={<Panel frames={tree} size={64} width={48} still label="Christmas tree" />} onPress={() => open({ kind: "christmas" })} />
+      </View>
+      {problem ? (
+        <T color={t.bad} accessibilityLiveRegion="polite" style={s.pad}>
+          {problem}
+        </T>
+      ) : null}
+    </View>
+  );
+  const recent = (
+    <View style={s.pad}>
+      <T kind="label" soft accessibilityRole="header">
+        Recent
+      </T>
+      {list.length ? (
+        <View style={c.grid}>
+          {list.map((r) => (
+            <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`${r.name}, sent before`} onPress={() => open({ kind: "file", name: r.name, uri: sourceUri(r) })} style={c.tile}>
+              <Image source={{ uri: thumbUri(r) }} style={c.thumb} contentFit="contain" allowDownscaling={false} />
+              <T kind="small" soft numberOfLines={1}>
+                {r.name}
+              </T>
+            </Pressable>
+          ))}
+        </View>
+      ) : (
+        <T soft>Pictures you send will be kept here.</T>
+      )}
+    </View>
+  );
+  if (!tablet) {
+    return (
+      <ScrollView>
+        {sources}
+        {recent}
+      </ScrollView>
+    );
+  }
+  return (
+    <View style={c.panes}>
+      <ScrollView style={[c.left, { borderColor: t.line }]}>{sources}</ScrollView>
+      <ScrollView style={s.grow}>{recent}</ScrollView>
+    </View>
+  );
+}
+
+const c = StyleSheet.create({
+  title: { paddingHorizontal: 20, paddingVertical: 12 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  tile: { width: 96 },
+  thumb: { width: 96, height: 96, backgroundColor: "#0B0C0C" },
+  panes: { flex: 1, flexDirection: "row" },
+  left: { flexGrow: 0, width: 340, borderRightWidth: 1 },
+});

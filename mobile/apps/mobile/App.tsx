@@ -1,201 +1,172 @@
-import { base64ToBytes, bytesToBase64, clearSlots, encodeWithin, setBrightness, setEffect, setScreen, setTime, type UploadResult } from "@idm/core";
-import * as DocumentPicker from "expo-document-picker";
-import { File, Paths } from "expo-file-system";
-import { Image } from "expo-image";
-import * as ImagePicker from "expo-image-picker";
-import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { AtkinsonHyperlegibleNext_400Regular } from "@expo-google-fonts/atkinson-hyperlegible-next/400Regular";
+import { BarlowSemiCondensed_600SemiBold } from "@expo-google-fonts/barlow-semi-condensed/600SemiBold";
+import { useFonts } from "expo-font";
+import { StatusBar } from "expo-status-bar";
+import { useEffect, useState } from "react";
+import { AppState, BackHandler, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { connect, disconnect, found, link, log, note, problem, scan, send, upload } from "./src/ble";
-import { readPicture } from "./src/pictures";
+import { VIRTUAL, disconnect, link, stopScan } from "./src/ble";
+import { cancel, job, lastSent, wantDisplay } from "./src/job";
+import { Panel } from "./src/Panel";
+import { Adjust } from "./src/screens/Adjust";
+import { Create, type Source } from "./src/screens/Create";
+import { Display } from "./src/screens/Display";
+import { Find } from "./src/screens/Find";
+import { Modes } from "./src/screens/Modes";
+import { Sending } from "./src/screens/Sending";
+import { settings } from "./src/settings";
 import { useValue } from "./src/store";
-import { TEST_GIF_BASE64 } from "./src/testGif";
+import { useTablet, useTheme } from "./src/theme";
+import { T, s } from "./src/ui";
 
-/** Phase 0 hardware test: plain on purpose. The designed screens replace this file. */
+const TABS = ["Create", "Modes", "Display"] as const;
+type Tab = (typeof TABS)[number];
 
-const SIZES = [16, 32, 64];
-const BUDGETS = [24, 48, 200];
-
-function Button({ title, onPress, main, disabled }: { title: string; onPress: () => void; main?: boolean; disabled?: boolean }) {
+/** Which display, its state, and what this phone last sent. Never "now showing": the display can't say. */
+function Strip() {
+  const t = useTheme();
+  const state = useValue(link);
+  const last = useValue(lastSent);
+  const { device } = useValue(settings);
+  const name = state.kind === "connected" || state.kind === "connecting" ? state.name : (device?.name ?? "No display yet");
+  const words = { none: "Not connected", scanning: "Searching", connecting: "Connecting", connected: "Connected" }[state.kind];
   return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[s.button, main && s.main, disabled && { opacity: 0.4 }]}>
-      <Text style={s.buttonText}>{title}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${words}`} disabled={state.kind === "connected"} onPress={() => wantDisplay.set(true)} style={[a.strip, { backgroundColor: t.strip, borderColor: t.line }]}>
+      <View style={s.grow}>
+        <T kind="row" numberOfLines={1}>
+          {name}
+        </T>
+        <T kind="small" soft>
+          {state.kind === "connected" ? "■" : "□"} {words}
+        </T>
+      </View>
+      {last ? (
+        <>
+          <View style={{ alignItems: "flex-end", flexShrink: 1 }}>
+            <T kind="small" soft numberOfLines={1}>
+              Last sent {last.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+            </T>
+            <T kind="small" numberOfLines={1}>
+              {last.label}
+            </T>
+          </View>
+          {last.frames && last.size ? <Panel frames={last.frames} size={last.size} width={40} still label="" /> : null}
+        </>
+      ) : (
+        <T kind="small" soft>
+          Nothing sent yet
+        </T>
+      )}
     </Pressable>
   );
 }
 
-function outcome(r: UploadResult): string {
-  if (r.ok) return r.confirmed ? "Sent. The display confirmed it." : "Sent, not confirmed. Check the display.";
-  return { refused: "The display refused this picture.", noSpace: "The display says it has no space.", timeout: "The display stopped answering.", link: `Connection lost. ${r.detail ?? ""}`, cancelled: "Stopped." }[r.reason];
+function useToday() {
+  const [today, setToday] = useState(() => new Date());
+  useEffect(() => {
+    const check = () => setToday((d) => (d.toDateString() === new Date().toDateString() ? d : new Date()));
+    const timer = setInterval(check, 60_000);
+    const sub = AppState.addEventListener("change", check);
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, []);
+  return today;
 }
 
 function Main() {
-  const state = useValue(link);
-  const devices = useValue(found);
-  const error = useValue(problem);
-  const lines = useValue(log);
-  const [size, setSize] = useState(64);
-  const [budget, setBudget] = useState(48);
-  const [source, setSource] = useState<{ name: string; uri: string } | null>(null);
-  const [gif, setGif] = useState<{ bytes: Uint8Array; info: string } | null>(null);
-  const [status, setStatus] = useState("");
-  const [busy, setBusy] = useState<"reading" | "sending" | null>(null);
-  const cancelled = useRef(false);
+  const t = useTheme();
+  const tablet = useTablet();
+  const today = useToday();
+  const sending = useValue(job);
+  const finding = useValue(wantDisplay);
+  const [tab, setTab] = useState<Tab>("Create");
+  const [source, setSource] = useState<Source | null>(null);
+  const [mode, setMode] = useState<string | null>(null);
 
-  async function prepare(src: { name: string; uri: string }, sz = size, kb = budget) {
-    setSource(src);
-    setGif(null);
-    setBusy("reading");
-    try {
-      const t0 = Date.now();
-      const { bytes, frames } = await readPicture(src.uri, { size: sz, fit: "contain", scaling: "auto", onProgress: (d, n) => setStatus(`Reading frame ${d} of ${n}`) });
-      const t1 = Date.now();
-      const out = encodeWithin(frames, sz, kb * 1024);
-      const t2 = Date.now();
-      note(`${src.name}: ${bytes} bytes, ${frames.length} frames, decode ${t1 - t0} ms, encode ${t2 - t1} ms, out ${out.gif.length} bytes / ${out.frames.length} frames`);
-      setGif({ bytes: out.gif, info: `${sz} x ${sz}, ${out.frames.length} of ${frames.length} frames, ${Math.ceil(out.gif.length / 1024)} KB, prepared in ${((t2 - t0) / 1000).toFixed(1)} s` });
-      setStatus("");
-    } catch (e) {
-      setStatus(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(null);
-    }
-  }
+  // The display takes one phone at a time, so let go when the app is put away. Send connects again.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (now) => {
+      const l = link.get();
+      if (now === "background" && l.kind === "connected" && l.id !== VIRTUAL.id && job.get().kind !== "sending") void disconnect();
+    });
+    return () => sub.remove();
+  }, []);
 
-  async function tree() {
-    const file = new File(Paths.cache, "tree.gif");
-    file.create({ overwrite: true });
-    file.write(base64ToBytes(TEST_GIF_BASE64));
-    await prepare({ name: "tree", uri: file.uri });
-  }
+  const closeFind = () => {
+    void stopScan();
+    wantDisplay.set(false);
+  };
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (sending.kind === "connecting" || sending.kind === "sending") cancel();
+      else if (sending.kind !== "idle") job.set({ kind: "idle" });
+      else if (finding) closeFind();
+      else if (tab === "Create" && source) setSource(null);
+      else if (tab === "Modes" && mode) setMode(null);
+      else if (tab !== "Create") setTab("Create");
+      else return false;
+      return true;
+    });
+    return () => sub.remove();
+  }, [sending.kind, finding, tab, source, mode]);
 
-  async function pick(from: "photos" | "files") {
-    try {
-      // No editing and full quality: either would turn a GIF into a still.
-      const r =
-        from === "photos"
-          ? await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: false, quality: 1 })
-          : await DocumentPicker.getDocumentAsync({ type: "image/*", copyToCacheDirectory: true });
-      const a = r.assets?.[0];
-      if (a) await prepare({ name: ("name" in a ? a.name : a.fileName) ?? "picture", uri: a.uri });
-    } catch (e) {
-      setStatus(e instanceof Error ? e.message : String(e));
-    }
-  }
-
-  async function go(slot?: number) {
-    if (!gif) return;
-    cancelled.current = false;
-    setBusy("sending");
-    void activateKeepAwakeAsync("upload");
-    try {
-      const r = await upload(gif.bytes, (n, total, timed) => setStatus(`Sending ${Math.round((n / total) * 100)}%${timed ? " (slower mode)" : ""}`), () => cancelled.current, slot);
-      setStatus(outcome(r));
-    } finally {
-      void deactivateKeepAwake("upload");
-      setBusy(null);
-    }
-  }
-
-  const connected = state.kind === "connected";
-  return (
-    <SafeAreaView style={s.screen}>
-      <ScrollView contentContainerStyle={s.body}>
-        <Text style={s.h1}>Hardware test</Text>
-        <Text style={s.text}>
-          {connected ? `Connected to ${state.name}` : state.kind === "connecting" ? `Connecting to ${state.name}` : state.kind === "scanning" ? "Looking for displays" : "Not connected"}
-        </Text>
-        {error && <Text style={s.error}>{error}</Text>}
-        {connected ? <Button title="Disconnect" onPress={() => void disconnect()} disabled={busy === "sending"} /> : <Button main={state.kind === "none"} title="Find display" disabled={state.kind !== "none"} onPress={() => void scan()} />}
-        {!connected && devices.map((d) => <Button key={d.id} title={`Connect to ${d.name}`} disabled={state.kind === "connecting"} onPress={() => void connect(d)} />)}
-
-        <Text style={s.h2}>1. Choose a GIF or picture</Text>
-        <View style={s.row}>
-          <Button title="Christmas tree" disabled={!!busy} onPress={() => void tree()} />
-          <Button title="Photos" disabled={!!busy} onPress={() => void pick("photos")} />
-          <Button title="Files" disabled={!!busy} onPress={() => void pick("files")} />
-        </View>
-        <View style={s.row}>
-          {SIZES.map((v) => (
-            <Button key={v} title={`${v === size ? "✓ " : ""}${v} px`} disabled={!!busy} onPress={() => (setSize(v), source && void prepare(source, v))} />
-          ))}
-        </View>
-        <View style={s.row}>
-          {BUDGETS.map((v) => (
-            <Button key={v} title={`${v === budget ? "✓ " : ""}max ${v} KB`} disabled={!!busy} onPress={() => (setBudget(v), source && void prepare(source, size, v))} />
-          ))}
-        </View>
-        {gif && <Image source={{ uri: `data:image/gif;base64,${bytesToBase64(gif.bytes)}` }} style={s.preview} contentFit="contain" allowDownscaling={false} />}
-        {gif && <Text style={s.text}>{gif.info}</Text>}
-
-        <Text style={s.h2}>2. Send it</Text>
-        {busy === "sending" ? <Button title="Cancel" onPress={() => (cancelled.current = true)} /> : <Button main title="Send" disabled={!gif || !connected || !!busy} onPress={() => void go()} />}
-        <Button title="Save on display (slot 1)" disabled={!gif || !connected || !!busy} onPress={() => void go(0)} />
-        <Button
-          title="Clear saved pictures"
-          disabled={!connected || !!busy}
-          onPress={() =>
-            Alert.alert("Clear saved pictures?", "Deletes everything in the display's 12 slots, including pictures saved by the official app. This can't be undone.", [
-              { text: "Cancel", style: "cancel" },
-              { text: "Clear", style: "destructive", onPress: () => void send(clearSlots()) },
-            ])
-          }
-        />
-        <Text accessibilityLiveRegion="polite" style={s.text}>
-          {status}
-        </Text>
-
-        <Text style={s.h2}>3. Other commands</Text>
-        <View style={s.row}>
-          <Button title="On" disabled={!connected} onPress={() => void send(setScreen(true))} />
-          <Button title="Off" disabled={!connected} onPress={() => void send(setScreen(false))} />
-          <Button title="Dim" disabled={!connected} onPress={() => void send(setBrightness(20))} />
-          <Button title="Bright" disabled={!connected} onPress={() => void send(setBrightness(90))} />
-          <Button title="Set time" disabled={!connected} onPress={() => void send(setTime(new Date()))} />
-          <Button
-            title="Effect"
-            disabled={!connected}
-            onPress={() =>
-              void send(
-                setEffect(0, [
-                  { r: 255, g: 0, b: 0 },
-                  { r: 0, g: 0, b: 255 },
-                ]),
-              )
+  const cover = sending.kind !== "idle" || finding;
+  const nav = (
+    <View accessibilityRole="tablist" style={[tablet ? a.rail : a.bar, { borderColor: t.line }]}>
+      {TABS.map((name) => (
+        <Pressable
+          key={name}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: tab === name }}
+          onPress={() => {
+            // Pressing the open tab goes back to its first page.
+            if (tab === name) {
+              setSource(null);
+              setMode(null);
             }
-          />
+            setTab(name);
+          }}
+          style={[a.tab, { backgroundColor: tab === name ? t.ink : "transparent" }]}
+        >
+          <T kind="row" color={tab === name ? t.wall : t.ink}>
+            {name}
+          </T>
+        </Pressable>
+      ))}
+    </View>
+  );
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.wall }}>
+      <Strip />
+      {sending.kind !== "idle" ? <Sending state={sending} done={() => setSource(null)} /> : finding ? <Find back={closeFind} /> : null}
+      {/* Kept mounted underneath, so Adjust keeps its settings while a picture is sent. */}
+      <View style={cover ? { display: "none" } : { flex: 1, flexDirection: tablet ? "row" : "column" }}>
+        {tablet ? nav : null}
+        <View style={s.grow}>
+          {tab === "Create" ? source ? <Adjust source={source} today={today} back={() => setSource(null)} /> : <Create open={setSource} today={today} /> : tab === "Modes" ? <Modes mode={mode} setMode={setMode} /> : <Display />}
         </View>
-
-        <Text style={s.h2}>Log</Text>
-        <Button title="Share log" disabled={!lines.length} onPress={() => void Share.share({ message: lines.join("\n") })} />
-        <Text selectable style={s.log}>
-          {lines.slice(-60).join("\n")}
-        </Text>
-      </ScrollView>
+        {tablet ? null : nav}
+      </View>
     </SafeAreaView>
   );
 }
 
 export default function App() {
+  const [loaded, failed] = useFonts({ BarlowSemiCondensed_600SemiBold, AtkinsonHyperlegibleNext_400Regular });
+  if (!loaded && !failed) return null;
   return (
     <SafeAreaProvider>
+      <StatusBar style="auto" />
       <Main />
     </SafeAreaProvider>
   );
 }
 
-const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#D9DFDB" },
-  body: { padding: 16, gap: 12, width: "100%", maxWidth: 600, alignSelf: "center" },
-  h1: { fontSize: 28, fontWeight: "600", color: "#171B19" },
-  h2: { fontSize: 20, fontWeight: "600", color: "#171B19", marginTop: 8 },
-  text: { fontSize: 16, color: "#171B19" },
-  error: { fontSize: 16, color: "#961F16" },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  button: { minHeight: 48, flexGrow: 1, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: "#171B19", borderRadius: 4 },
-  main: { backgroundColor: "#F2B92B" },
-  buttonText: { fontSize: 17, fontWeight: "600", color: "#171B19" },
-  preview: { width: 256, height: 256, alignSelf: "center", backgroundColor: "#0B0C0C" },
-  log: { fontSize: 12, color: "#46504B" },
+const a = StyleSheet.create({
+  strip: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingVertical: 8, borderBottomWidth: 1 },
+  bar: { flexDirection: "row", gap: 8, padding: 8, borderTopWidth: 1 },
+  rail: { width: 104, gap: 8, padding: 8, borderRightWidth: 1 },
+  tab: { flexGrow: 1, minHeight: 48, maxHeight: 56, borderRadius: 4, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
 });

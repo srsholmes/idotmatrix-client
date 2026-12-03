@@ -13,6 +13,7 @@ import {
 } from "@idm/core";
 import { PermissionsAndroid, Platform } from "react-native";
 import { BleManager, ScanMode, State, type Subscription } from "react-native-ble-plx";
+import { saveSettings, settings } from "./settings";
 import { observable } from "./store";
 
 /** The only file that talks to react-native-ble-plx. Every byte in and out is logged so a hardware problem can be read from the phone. */
@@ -57,6 +58,9 @@ async function ready(): Promise<string | null> {
   }
   return "Bluetooth is not ready.";
 }
+
+/** Stands in for hardware: takes every command and answers uploads like the real display. */
+export const VIRTUAL: Found = { id: "virtual", name: "Virtual display", rssi: null };
 
 let scanTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -114,9 +118,19 @@ function dropped(why: string) {
 export async function connect(d: Found) {
   problem.set(null);
   await stopScan();
+  if (d.id === VIRTUAL.id) {
+    acksSeen = false;
+    link.set({ kind: "connected", id: d.id, name: d.name, mtu: 512 });
+    return;
+  }
   link.set({ kind: "connecting", name: d.name });
   try {
-    const device = await ble().connectToDevice(d.id, { timeout: 15000 });
+    // The real display often drops the first attempt and takes the second.
+    const open = () => ble().connectToDevice(d.id, { timeout: 10000 });
+    const device = await open().catch((e) => {
+      note(`first connect failed: ${message(e)}`);
+      return open();
+    });
     let mtu: number | null = null;
     try {
       mtu = Platform.OS === "android" ? (await device.requestMTU(512)).mtu : device.mtu;
@@ -137,6 +151,7 @@ export async function connect(d: Found) {
     ];
     note(`connected ${d.name}, mtu ${mtu}, ${writeSize(mtu)} bytes a write`);
     link.set({ kind: "connected", id: d.id, name: d.name, mtu });
+    saveSettings({ device: { id: d.id, name: d.name } });
   } catch (e) {
     note(`connect failed: ${message(e)}`);
     problem.set(`Could not connect: ${message(e)}`);
@@ -149,10 +164,26 @@ export async function connect(d: Found) {
 
 export async function disconnect() {
   const l = link.get();
-  if (l.kind === "connected")
+  if (l.kind !== "connected") return;
+  if (l.id === VIRTUAL.id) dropped("virtual display closed");
+  else
     await ble()
       .cancelDeviceConnection(l.id)
       .catch(() => {});
+}
+
+/** Connect to the display used last time, if there is one. True when ready to send. */
+export async function ensureConnected(): Promise<boolean> {
+  if (link.get().kind === "connected") return true;
+  const last = settings.get().device;
+  if (!last || link.get().kind === "connecting") return false;
+  const why = await ready();
+  if (why) {
+    problem.set(why);
+    return false;
+  }
+  await connect({ ...last, rssi: null });
+  return (link.get() as LinkState).kind === "connected";
 }
 
 /** One serial queue: nothing interleaves with an upload. A failed job does not block the next. */
@@ -166,29 +197,40 @@ function queued<T>(job: () => Promise<T>): Promise<T> {
 async function writeRaw(data: Uint8Array) {
   const l = link.get();
   if (l.kind !== "connected") throw new Error("Not connected");
+  if (l.id === VIRTUAL.id) return void (await new Promise((r) => setTimeout(r, data.length > 100 ? 250 : 20)));
   for (const part of splitWrites(data, writeSize(l.mtu))) {
     await ble().writeCharacteristicWithResponseForDevice(l.id, SERVICE_UUID, WRITE_UUID, bytesToBase64(part));
   }
 }
 
-export function send(...packets: Uint8Array[]): Promise<void> {
+/** Resolves true when every packet was written. */
+export function send(...packets: Uint8Array[]): Promise<boolean> {
   return queued(async () => {
     try {
       for (const p of packets) {
         note(`> ${hex(p)}`);
         await writeRaw(p);
       }
+      return true;
     } catch (e) {
       note(`write failed: ${message(e)}`);
       problem.set(message(e));
+      return false;
     }
   });
 }
 
+let virtualGot = 0;
 const uploadLink: UploadLink = {
   async write(p) {
     const t = Date.now();
     await writeRaw(p);
+    const l = link.get();
+    if (l.kind === "connected" && l.id === VIRTUAL.id) {
+      virtualGot = (p[4] === 0 ? 0 : virtualGot) + p.length - 16;
+      const total = new DataView(p.buffer, p.byteOffset).getUint32(5, true);
+      for (const listener of [...notifyListeners]) listener(Uint8Array.of(5, 0, 1, 0, virtualGot >= total ? 3 : 1));
+    }
     note(`> chunk ${p.length} bytes in ${Date.now() - t} ms`);
   },
   onNotify: (l) => (notifyListeners.add(l), () => void notifyListeners.delete(l)),

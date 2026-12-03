@@ -4,3 +4,6 @@ export * from "./commands.ts";
 export * from "./gif.ts";
 export * from "./sniff.ts";
 export * from "./upload.ts";
+export * from "./adjust.ts";
+export * from "./christmas.ts";
+export * from "./pixelText.ts";

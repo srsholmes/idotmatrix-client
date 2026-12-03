@@ -108,3 +108,9 @@ Calls go straight from the phone, the attribution is always visible, results are
 ## Reviews
 
 gstack CEO, design and eng reviews ran separately on 2026-12-02 (`autoplan` would not start outside a session opened in this repo). The CEO review condensed its sections, the eng review was partial in places, and no gstack review records were saved. No outside-model review ran. The plan above includes their changes; the main ones are the hardware test first, the separate `mobile/` workspace, the ack state machine and the three-place navigation.
+
+## Status
+
+- 2026-12-02: plan and Claude Design screens approved. Phase 0 done on a 64x64 display: acks work as described (01 next, 03 done, 03 after the first chunk when the display already has the same data), 40 KB takes about 3.2 s. The power-on picture came back after the 12 slots were cleared; no command to change it is known.
+- 0.1.0: Create (Photos, Files, Christmas countdown, recents), Adjust and send, Modes, Display, Find, virtual display, phone and tablet, dark theme.
+- Not built: share sheet, GIF search, editor, text, slideshow, password, the design's icons.

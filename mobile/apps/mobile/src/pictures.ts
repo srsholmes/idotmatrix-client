@@ -44,5 +44,5 @@ export async function readPicture(uri: string, o: DecodeOptions): Promise<{ byte
     file.delete();
   }
   if (!image) throw new PictureError("This picture could not be read.");
-  return { bytes: bytes.length, frames: [{ rgba: resizeToSquare(image.read(), image.width, image.height, o.size, o.fit, o.scaling), delayMs: 100 }] };
+  return { bytes: bytes.length, frames: [{ rgba: resizeToSquare(image.read(), image.width, image.height, o.size, o.fit, o.scaling, o.crop), delayMs: 100 }] };
 }
