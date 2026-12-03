@@ -261,7 +261,7 @@ Send pictures and GIFs to the display from an Android phone or tablet. It talks 
 
 | Create | Adjust and send | Slideshow |
 |---|---|---|
-| <img src="./docs/mobile/screenshots/create.png" alt="Create screen: Photos, Files, Christmas countdown, Slideshow and recently sent pictures" width="240"> | <img src="./docs/mobile/screenshots/adjust.png" alt="Adjust screen: a rocket GIF previewed as LEDs, with fit and scaling options" width="240"> | <img src="./docs/mobile/screenshots/slideshow.png" alt="Slideshow screen: four pictures changing every 10 seconds" width="240"> |
+| <img src="./docs/mobile/screenshots/create.png" alt="Create screen: Search GIFs, Photos, Files, Christmas countdown, Slideshow and recently sent pictures" width="240"> | <img src="./docs/mobile/screenshots/adjust.png" alt="Adjust screen: a rocket GIF previewed as LEDs, with fit and scaling options" width="240"> | <img src="./docs/mobile/screenshots/slideshow.png" alt="Slideshow screen: four pictures changing every 10 seconds" width="240"> |
 | **Modes** | **Clock** | **Display settings** |
 | <img src="./docs/mobile/screenshots/modes.png" alt="Modes screen: clock, effects, colour, countdown, stopwatch and scoreboard" width="240"> | <img src="./docs/mobile/screenshots/clock.png" alt="Clock screen: style, colour and date options" width="240"> | <img src="./docs/mobile/screenshots/display.png" alt="Display screen: power, brightness, panel size, flip, freeze and speed" width="240"> |
 
