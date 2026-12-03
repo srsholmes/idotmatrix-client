@@ -179,7 +179,7 @@ function Main() {
           {/* Kept under Adjust, so Back returns to the same results. */}
           {tab === "Create" && gifs ? (
             <View style={source ? { display: "none" } : s.grow}>
-              <Gifs open={setSource} back={() => setGifs(false)} />
+              <Gifs open={(x) => setSource({ kind: "giphy", name: x.title, url: x.gif })} back={() => setGifs(false)} />
             </View>
           ) : null}
           {tab === "Create" ? (

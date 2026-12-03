@@ -1,12 +1,16 @@
+import { SLOTS, type GiphyItem } from "@idm/core";
 import { Directory, File, Paths } from "expo-file-system";
+import { dropGif, keepLink } from "./giphy";
 import { observable } from "./store";
 
 /** The slideshow being put together, kept between launches so it can be sent again after a power cut. */
 export interface Slide {
   id: string;
   name: string;
-  /** File name in the slideshow folder, or null for the Christmas countdown. */
+  /** File name in the slideshow folder, or null for a GIPHY GIF or the Christmas countdown. */
   file: string | null;
+  /** GIPHY id. The GIF itself is fetched again: GIPHY doesn't allow stored copies. */
+  giphy?: string;
 }
 export interface Show {
   slides: Slide[];
@@ -26,6 +30,7 @@ function load(): Show {
   }
 }
 export const show = observable<Show>(load());
+export const isCountdown = (s: Slide) => !s.file && !s.giphy;
 export const slideUri = (s: Slide) => (s.file ? new File(dir, s.file).uri : null);
 
 export function change(next: Partial<Show>) {
@@ -53,10 +58,21 @@ export async function addFiles(picked: readonly { name: string; uri: string }[])
   change({ slides: [...show.get().slides, ...added] });
 }
 
+/** Add a search result, or take it out again. */
+export function toggleGif(item: GiphyItem) {
+  const { slides } = show.get();
+  const known = slides.find((s) => s.giphy === item.id);
+  if (known) return remove(known);
+  if (slides.length >= SLOTS) return;
+  keepLink(item.id, item.gif);
+  change({ slides: [...slides, { id: newId(), name: item.title, file: null, giphy: item.id }] });
+}
+
 export const addCountdown = () => change({ slides: [...show.get().slides, { id: newId(), name: "Christmas countdown", file: null }] });
 
 export function remove(slide: Slide) {
   change({ slides: show.get().slides.filter((s) => s.id !== slide.id) });
+  if (slide.giphy) dropGif(slide.giphy);
   if (!slide.file) return;
   const f = new File(dir, slide.file);
   if (f.exists) f.delete();

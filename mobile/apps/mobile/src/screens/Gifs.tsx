@@ -1,16 +1,15 @@
 import { GIPHY_QUERY, type GiphyItem, type GiphyKind } from "@idm/core";
 import { Image } from "expo-image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { searchGiphy } from "../giphy";
 import { font, theme as t } from "../theme";
 import { Button, Icon, IconButton, Segments, T, s } from "../ui";
-import type { Source } from "./Create";
 
 const GAP = 10;
 
 /** GIPHY search. Searches only when asked: a free key allows 100 calls an hour. */
-export function Gifs({ open, back }: { open: (s: Source) => void; back: () => void }) {
+export function Gifs({ open, back, picked, footer }: { open: (item: GiphyItem) => void; back: () => void; picked?: readonly string[]; footer?: ReactNode }) {
   const [width, setWidth] = useState(0);
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
@@ -119,6 +118,7 @@ export function Gifs({ open, back }: { open: (s: Source) => void; back: () => vo
       <FlatList
         key={columns}
         data={items}
+        extraData={picked}
         numColumns={columns}
         keyExtractor={(x, i) => `${i}-${x.id}`}
         keyboardShouldPersistTaps="handled"
@@ -130,7 +130,12 @@ export function Gifs({ open, back }: { open: (s: Source) => void; back: () => vo
           if (status === "ready" && next !== null) void load(next);
         }}
         renderItem={({ item }) => (
-          <Pressable accessibilityRole="button" accessibilityLabel={item.title} onPress={() => open({ kind: "giphy", name: item.title, url: item.gif })}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={item.title}
+            accessibilityState={picked ? { selected: picked.includes(item.id) } : undefined}
+            onPress={() => open(item)}
+          >
             <Image
               source={{ uri: item.preview }}
               cachePolicy="memory"
@@ -138,6 +143,13 @@ export function Gifs({ open, back }: { open: (s: Source) => void; back: () => vo
               contentFit={kind === "stickers" ? "contain" : "cover"}
               style={[g.gif, { width: tile, height: tile }]}
             />
+            {picked?.includes(item.id) ? (
+              <View style={g.picked}>
+                <View style={g.tick}>
+                  <Icon name="check" color={t.onGo} />
+                </View>
+              </View>
+            ) : null}
           </Pressable>
         )}
         ListFooterComponent={
@@ -153,6 +165,7 @@ export function Gifs({ open, back }: { open: (s: Source) => void; back: () => vo
           </View>
         }
       />
+      {footer}
     </View>
   );
 }
@@ -165,6 +178,8 @@ const g = StyleSheet.create({
   kinds: { paddingHorizontal: 16, paddingBottom: 8 },
   list: { paddingHorizontal: 16, gap: GAP },
   gif: { borderRadius: 20, backgroundColor: t.surface },
+  picked: { ...StyleSheet.absoluteFill, borderRadius: 20, borderWidth: 4, borderColor: t.go, alignItems: "flex-end", padding: 6 },
+  tick: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: t.go },
   foot: { paddingVertical: 16, gap: 12, alignItems: "center" },
   credit: { paddingHorizontal: 16, paddingBottom: 8 },
 });

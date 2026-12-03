@@ -272,7 +272,7 @@ On a tablet, the preview and the controls sit side by side:
 ### What it does
 
 - **Photos and Files**: pick a PNG, JPG or GIF, see it as LEDs, then fit, fill or crop it. Smooth or pixel-art scaling, brightness, contrast, saturation and dithering.
-- **GIF search** (with your own free GIPHY key): GIFs and stickers, rated G. They go straight from GIPHY to the phone and aren't saved in the app, so they don't appear under Recent and can't be added to a slideshow.
+- **GIF search** (with your own free GIPHY key): GIFs and stickers, rated G. They go straight from GIPHY to the phone and aren't saved in the app, so they don't appear under Recent. A slideshow remembers which GIFs you picked and fetches them again after the app restarts.
 - **Slideshow**: up to 12 pictures and GIFs with a delay from 5 seconds to 5 minutes. Sending one replaces everything saved in the display's 12 slots. If your display doesn't change pictures by itself, choose "One long GIF".
 - **Christmas countdown**: today's tree and "N DAYS TO GO!". Send it again each day.
 - **Modes**: clock, effects, colour, countdown, stopwatch and scoreboard.

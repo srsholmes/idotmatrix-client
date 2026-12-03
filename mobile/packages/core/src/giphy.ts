@@ -25,6 +25,10 @@ export function giphyUrl(key: string, kind: GiphyKind, query: string, offset: nu
   return `https://api.giphy.com/v1/${kind}/${q ? "search" : "trending"}?${params.join("&")}`;
 }
 
+/** Looks GIFs or stickers up again by id. */
+export const giphyIdsUrl = (key: string, ids: readonly string[]) =>
+  `https://api.giphy.com/v1/gifs?api_key=${encodeURIComponent(key)}&ids=${ids.map(encodeURIComponent).join(",")}`;
+
 type Rendition = { url?: string; webp?: string; width?: string; height?: string } | undefined;
 
 export function parseGiphy(json: unknown, query: string): GiphyPage {

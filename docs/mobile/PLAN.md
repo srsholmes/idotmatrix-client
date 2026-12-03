@@ -117,4 +117,5 @@ gstack CEO, design and eng reviews ran separately on 2026-12-02 (`autoplan` woul
 - 0.3.0: in-app updates on Android, ported from the LEGO MOCs app. `mobile/scripts/release-apk.sh` builds and publishes; `mobile/apps/server` serves the newest APK on port 8792 (`install-launchd.sh` keeps it running). The app checks when it opens.
 - 0.4.0: new look, "Afterglow" (warm black, amber, Outfit, rounded cards, the picture's colours glowing around the preview). Always dark. Same screens and steps as before. The older Claude Design screens show the previous look.
 - 0.5.0: GIPHY search (`packages/core/src/giphy.ts`, `screens/Gifs.tsx`). Rated G, stickers, trending. A React Native SDK key works on the REST API. Nothing is stored, so no recents and no slideshow for GIPHY items; the optional view/click pingbacks are not sent. The credit is text; GIPHY has official marks if the key ever needs a production upgrade.
+- 0.6.0: Search GIFs on the Slideshow page. Saved slideshows keep the GIPHY id and title and look the GIFs up again.
 - Not built: share sheet, editor, text, password.

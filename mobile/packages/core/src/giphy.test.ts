@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { giphyUrl, parseGiphy } from "./giphy.ts";
+import { giphyIdsUrl, giphyUrl, parseGiphy } from "./giphy.ts";
 
 const gif = (id: string, width: string, height: string) => ({
   id,
@@ -14,6 +14,7 @@ const gif = (id: string, width: string, height: string) => ({
 test("searches are G rated and escaped, and an empty one is trending", () => {
   expect(giphyUrl("k", "gifs", " cats & dogs ", 30)).toBe("https://api.giphy.com/v1/gifs/search?api_key=k&limit=30&offset=30&rating=g&q=cats%20%26%20dogs");
   expect(giphyUrl("k", "stickers", " ", 0)).toBe("https://api.giphy.com/v1/stickers/trending?api_key=k&limit=30&offset=0&rating=g");
+  expect(giphyIdsUrl("k", ["a", "b&c"])).toBe("https://api.giphy.com/v1/gifs?api_key=k&ids=a,b%26c");
 });
 
 test("keeps GIPHY's order and URLs, and picks a GIF whose short side covers the display", () => {

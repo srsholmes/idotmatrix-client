@@ -1,16 +1,18 @@
-import { SLOTS, christmasFrames, encodeWithin, joinSlides, resizeToSquare, type Frame } from "@idm/core";
+import { SLOTS, christmasFrames, encodeWithin, joinSlides, resizeToSquare, type DecodeOptions, type Frame } from "@idm/core";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Alert, BackHandler, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { gifById, hasGiphy } from "../giphy";
 import { sendPicture, sendSlides, type Picture } from "../job";
 import { LitPage, Panel } from "../Panel";
-import { readPicture } from "../pictures";
+import { readGif, readPicture } from "../pictures";
 import { settings } from "../settings";
-import { addCountdown, addFiles, change, moveUp, remove, show, slideUri } from "../slides";
+import { addCountdown, addFiles, change, isCountdown, moveUp, remove, show, slideUri, toggleGif } from "../slides";
 import { useValue } from "../store";
 import { theme as t, useTablet } from "../theme";
 import { Back, Button, IconButton, Row, Segments, T, s } from "../ui";
+import { Gifs } from "./Gifs";
 
 /** 40 KB is the biggest upload proven on the real display. */
 const SLIDE_BUDGET = 48 * 1024;
@@ -29,6 +31,9 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
   const [done, setDone] = useState<Record<string, Ready>>({});
   const [problem, setProblem] = useState("");
   const [at, setAt] = useState(0);
+  const [searching, setSearching] = useState(false);
+  const [tries, setTries] = useState(0);
+  const giphyIds = slides.flatMap((x) => x.giphy ?? []);
   const cache = useRef(done);
   cache.current = done;
   const keyOf = (countdown: boolean) => `${size} ${countdown ? today.toDateString() : fill}`;
@@ -39,13 +44,16 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
     void (async () => {
       for (const slide of slides) {
         const uri = slideUri(slide);
-        const key = keyOf(!uri);
+        const key = keyOf(isCountdown(slide));
         if (cache.current[slide.id]?.key === key) continue;
         let result: Ready;
         try {
+          const how: DecodeOptions = { size, fit: fill ? "cover" : "contain", scaling: "auto", isCancelled: () => stale };
           const frames: Frame[] = uri
-            ? (await readPicture(uri, { size, fit: fill ? "cover" : "contain", scaling: "auto", isCancelled: () => stale })).frames
-            : christmasFrames(today).map((f) => (size === 64 ? f : { ...f, rgba: resizeToSquare(f.rgba, 64, 64, size, "contain", "smooth") }));
+            ? (await readPicture(uri, how)).frames
+            : slide.giphy
+              ? await readGif(await gifById(slide.giphy, giphyIds), how)
+              : christmasFrames(today).map((f) => (size === 64 ? f : { ...f, rgba: resizeToSquare(f.rgba, 64, 64, size, "contain", "smooth") }));
           const out = encodeWithin(frames, size, SLIDE_BUDGET);
           result = { key, picture: { name: slide.name, gif: out.gif, frames: out.frames, size } };
         } catch (e) {
@@ -59,11 +67,20 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
     return () => {
       stale = true;
     };
-  }, [slides, size, fill, today]);
+  }, [slides, size, fill, today, tries]);
+
+  useEffect(() => {
+    if (!searching) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setSearching(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [searching]);
 
   const ready = slides.map((x) => {
     const r = done[x.id];
-    return r?.key === keyOf(!x.file) ? r : undefined;
+    return r?.key === keyOf(isCountdown(x)) ? r : undefined;
   });
   const pictures = ready.flatMap((r) => (r && "picture" in r ? [r.picture] : []));
   const complete = pictures.length === slides.length && slides.length > 0;
@@ -131,7 +148,7 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
           !slides.length
             ? "Add some pictures"
             : failed
-              ? "Remove the one that failed"
+              ? "Try again, or remove the one that failed"
               : complete
                 ? `${slides.length} pictures · ${joined ? "up to " : ""}${Math.ceil(bytes / 1024)} KB · about ${Math.max(1, Math.round(bytes / BYTES_A_SECOND))} s`
                 : "Getting pictures ready"
@@ -139,6 +156,16 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
         onPress={go}
         style={{ alignSelf: "stretch" }}
       />
+      {giphyIds.length ? <T kind="small">Powered By GIPHY</T> : null}
+      {failed ? (
+        <Button
+          title="Try again"
+          onPress={() => {
+            setDone((d) => Object.fromEntries(Object.entries(d).filter(([, r]) => "picture" in r)));
+            setTries((n) => n + 1);
+          }}
+        />
+      ) : null}
     </View>
   );
   const list = (
@@ -184,7 +211,8 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
           <Button title="Add photos" disabled={full} onPress={() => void pick("photos")} style={s.grow} />
           <Button title="Add files" disabled={full} onPress={() => void pick("files")} style={s.grow} />
         </View>
-        <Button title="Add Christmas countdown" disabled={full || slides.some((x) => !x.file)} onPress={addCountdown} />
+        {hasGiphy ? <Button title="Search GIFs" disabled={full} onPress={() => setSearching(true)} /> : null}
+        <Button title="Add Christmas countdown" disabled={full || slides.some(isCountdown)} onPress={addCountdown} />
         <T kind="label" soft>
           Fit
         </T>
@@ -217,6 +245,25 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
       </View>
     </View>
   );
+  if (searching) {
+    return (
+      <Gifs
+        picked={giphyIds}
+        open={toggleGif}
+        back={() => setSearching(false)}
+        footer={
+          <View style={s.pad}>
+            <Button
+              go
+              title="Done"
+              detail={full ? `${SLOTS} of ${SLOTS}, the slideshow is full` : `${slides.length} of ${SLOTS} in the slideshow`}
+              onPress={() => setSearching(false)}
+            />
+          </View>
+        }
+      />
+    );
+  }
   return (
     <View style={s.grow}>
       <Back title="Slideshow" detail={`${slides.length} of ${SLOTS}`} onPress={back} />
