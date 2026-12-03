@@ -10,10 +10,10 @@ Main job: share or pick a GIF, see it as it will look on the LEDs, tap Send. Tar
 
 | # | Decision | Why |
 |---|---|---|
-| 1 | Expo SDK 57 + prebuild, RN 0.86, TypeScript strict, Bun | Same stack as boost-control, where BLE builds already work on this Mac |
+| 1 | Expo SDK 57 + prebuild, RN 0.86, TypeScript strict, Bun | A stack where BLE builds are known to work |
 | 2 | Port the protocol to a pure TypeScript package, `packages/core`; don't bridge the Rust crate | The protocol is about 300 lines of byte building. Rust on mobile (uniffi + NDK + iOS targets) adds far more than it saves, and btleplug on Android needs its own Java glue |
 | 3 | Share behaviour, not code: the Rust test vectors become core tests, plus golden files made by the Rust CLI | Stops the two implementations drifting |
-| 4 | `react-native-ble-plx` for BLE, in one thin file | Proven in boost-control |
+| 4 | `react-native-ble-plx` for BLE, in one thin file | Proven in an earlier app |
 | 5 | Skia for decoding stills, rendering text, the LED preview and the editor | One native library for four jobs |
 | 6 | GIF decode, resize, quantise and encode in core, in plain TypeScript | Testable with `bun test`, same output on Android and iOS |
 | 7 | GIPHY for search behind a small provider interface; the key is entered in Settings or supplied at build time | Tenor closed on 2026-06-30. GIPHY beta keys are free, 100 calls an hour. KLIPY is a possible second provider; its terms are not checked yet |
@@ -60,7 +60,7 @@ decode -> crop/fit -> resize -> adjust -> quantise -> encode -> chunk
 
 ## Screens
 
-Three places: **Create**, **Modes**, **Display**. Phone has bottom tabs, tablet a side rail with two panes. A strip at the top shows the display, its state and what was last sent (never "now showing": the device can't tell us). Mockups: `docs/mobile/mockups/`.
+Three places: **Create**, **Modes**, **Display**. Phone has bottom tabs, tablet a side rail with two panes. A strip at the top shows the display, its state and what was last sent (never "now showing": the device can't tell us).
 
 1. **Create**: GIF search, Photos, Files, Draw, Text, Slideshow; recent items and your drawings.
 2. **Adjust & send**: live LED preview, Send with size and time, fit, scaling, colour. Send works while disconnected: it connects first. Share sheet opens here.
@@ -83,7 +83,7 @@ Calls go straight from the phone, the attribution is always visible, results are
 
 0. **Hardware test APK**: connect, send the Christmas tree GIF, log every `fa03` byte, time the GIF pipeline on the phone.
 1. **Core**: chunking, ack machine, pipeline, golden tests.
-2. **Design**: mockups (done, awaiting approval).
+2. **Design**: done.
 3. **First usable APK**: pick or share a picture/GIF, adjust, send, virtual display, errors, copyable Bluetooth log, phone and tablet shell.
 4. **GIPHY search.** Then short MP4 to GIF: "GIFs" shared from chat apps are often MP4. Until then the app says so clearly.
 5. **Modes and Display panels** (desktop parity).
@@ -99,24 +99,21 @@ Calls go straight from the phone, the attribution is always visible, results are
 
 ## Risks
 
-- Acks may behave differently on the owner's display: the timed fallback covers it.
+- Acks may behave differently on other displays: the timed fallback covers it.
 - Large GIFs decode slowly in JS: cap input size, use small GIPHY renditions, work in slices with progress.
 - iOS cannot be installed without an Apple signing identity: keep it building, test later.
 - GIPHY's terms on converting GIFs for an LED display are not confirmed (their terms page refused the fetch).
 - The effect packet's length byte is 6 + colour count, not the packet length. Ported as is; check on hardware.
 
-## Reviews
-
-gstack CEO, design and eng reviews ran separately on 2026-12-02 (`autoplan` would not start outside a session opened in this repo). The CEO review condensed its sections, the eng review was partial in places, and no gstack review records were saved. No outside-model review ran. The plan above includes their changes; the main ones are the hardware test first, the separate `mobile/` workspace, the ack state machine and the three-place navigation.
-
 ## Status
 
-- 2026-12-02: plan and Claude Design screens approved. Phase 0 done on a 64x64 display: acks work as described (01 next, 03 done, 03 after the first chunk when the display already has the same data), 40 KB takes about 3.2 s. The power-on picture came back after the 12 slots were cleared; no command to change it is known.
+- 2026-12-02: plan and screens approved. Phase 0 done on a 64x64 display: acks work as described (01 next, 03 done, 03 after the first chunk when the display already has the same data), 40 KB takes about 3.2 s. The power-on picture came back after the 12 slots were cleared; no command to change it is known.
 - 0.1.0: Create (Photos, Files, Christmas countdown, recents), Adjust and send, Modes, Display, Find, virtual display, phone and tablet, dark theme.
 - 0.2.0: Slideshow. Up to 12 pictures or GIFs, one delay for all, sent to the display's slots (cycling confirmed on a real 64x64 display on 2026-12-03) or joined into one GIF.
-- 0.3.0: in-app updates on Android, ported from the LEGO MOCs app. `mobile/scripts/release-apk.sh` builds and publishes; `mobile/apps/server` serves the newest APK on port 8792 (`install-launchd.sh` keeps it running). The app checks when it opens.
-- 0.4.0: new look, "Afterglow" (warm black, amber, Outfit, rounded cards, the picture's colours glowing around the preview). Always dark. Same screens and steps as before. The older Claude Design screens show the previous look.
+- 0.3.0: in-app updates on Android. `mobile/scripts/release-apk.sh` builds and publishes; `mobile/apps/server` serves the newest APK on port 8792 (`install-launchd.sh` keeps it running). The app checks when it opens.
+- 0.4.0: new look, "Afterglow" (warm black, amber, Outfit, rounded cards, the picture's colours glowing around the preview). Always dark. Same screens and steps as before.
 - 0.5.0: GIPHY search (`packages/core/src/giphy.ts`, `screens/Gifs.tsx`). Rated G, stickers, trending. A React Native SDK key works on the REST API. Nothing is stored, so no recents and no slideshow for GIPHY items; the optional view/click pingbacks are not sent. The credit is text; GIPHY has official marks if the key ever needs a production upgrade.
 - 0.6.0: Search GIFs on the Slideshow page. Saved slideshows keep the GIPHY id and title and look the GIFs up again.
 - 0.7.0: several named slideshows, saved on the phone as they are edited.
-- Not built: share sheet, editor, text, password.
+- 0.8.0: pixel editor (`core/src/draw.ts`, `src/drawings.ts`, `src/Paint.tsx`, `screens/Draw.tsx`; design in [EDITOR.md](EDITOR.md)). Drawings can be added to slideshows as copies. Tested on an emulator, pinch included, not yet with a real finger or the real display.
+- Not built: share sheet, text, password.

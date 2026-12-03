@@ -11,7 +11,8 @@ import { useValue } from "../store";
 import { theme as t, useTablet } from "../theme";
 import { Icon, Row, T, s } from "../ui";
 
-export type Source = { kind: "file"; name: string; uri: string } | { kind: "giphy"; name: string; url: string } | { kind: "christmas" } | { kind: "slideshow" };
+export type Source =
+  { kind: "file"; name: string; uri: string } | { kind: "giphy"; name: string; url: string } | { kind: "christmas" } | { kind: "slideshow" } | { kind: "draw" };
 
 export function Create({ open, search, today }: { open: (s: Source) => void; search: () => void; today: Date }) {
   const tablet = useTablet();
@@ -54,6 +55,7 @@ export function Create({ open, search, today }: { open: (s: Source) => void; sea
           left={<Panel frames={tree} size={64} width={48} still label="Christmas tree" />}
           onPress={() => open({ kind: "christmas" })}
         />
+        <Row title="Draw" detail="Pixel art and small animations" onPress={() => open({ kind: "draw" })} />
         <Row title="Slideshow" detail="Several pictures or GIFs, one after another" onPress={() => open({ kind: "slideshow" })} />
       </View>
       {problem ? (

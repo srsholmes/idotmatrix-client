@@ -31,7 +31,7 @@ const BYTES_A_SECOND = 12_500;
 const NONE: Frame[] = [];
 type FitChoice = "contain" | "cover" | "crop";
 
-export function Adjust({ source, today, back }: { source: Exclude<Source, { kind: "slideshow" }>; today: Date; back: () => void }) {
+export function Adjust({ source, today, back }: { source: Exclude<Source, { kind: "slideshow" | "draw" }>; today: Date; back: () => void }) {
   const tablet = useTablet();
   const window = useWindowDimensions();
   const { size } = useValue(settings);

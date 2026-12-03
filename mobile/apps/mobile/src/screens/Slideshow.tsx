@@ -10,6 +10,7 @@ import { readGif, readPicture } from "../pictures";
 import { settings } from "../settings";
 import {
   addCountdown,
+  addDrawing,
   addFiles,
   change,
   closeShow,
@@ -27,9 +28,11 @@ import {
   toggleGif,
   type Show,
 } from "../slides";
+import { asGif, drawings, loadDrawings } from "../drawings";
 import { useValue } from "../store";
-import { font, theme as t, useTablet } from "../theme";
+import { theme as t, useTablet } from "../theme";
 import { Back, Button, IconButton, Row, Segments, T, s } from "../ui";
+import { DrawingRows } from "./Draw";
 import { Gifs } from "./Gifs";
 
 /** 40 KB is the biggest upload proven on the real display. */
@@ -48,7 +51,7 @@ export function Slideshow({ today, back }: { today: Date; back: () => void }) {
   const at = useValue(page);
   const list = useValue(shows);
   const { id } = useValue(show);
-  if (at !== "list") return <Editor key={id} today={today} searching={at === "search"} />;
+  if (at !== "list") return <Editor key={id} today={today} at={at} />;
   return (
     <View style={s.grow}>
       <Back title="Slideshows" onPress={back} />
@@ -82,11 +85,13 @@ function askDelete(x: Show) {
   ]);
 }
 
-function Editor({ today, searching }: { today: Date; searching: boolean }) {
+function Editor({ today, at: where }: { today: Date; at: "edit" | "search" | "draw" }) {
   const tablet = useTablet();
   const window = useWindowDimensions();
   const { size } = useValue(settings);
   const now = useValue(show);
+  const drawn = useValue(drawings);
+  useEffect(loadDrawings, []);
   const { name, slides, seconds, fill, joined } = now;
   const [done, setDone] = useState<Record<string, Ready>>({});
   const [problem, setProblem] = useState("");
@@ -200,7 +205,7 @@ function Editor({ today, searching }: { today: Date; searching: boolean }) {
             : failed
               ? "Try again, or remove the one that failed"
               : complete
-                ? `${slides.length} pictures · ${joined ? "up to " : ""}${Math.ceil(bytes / 1024)} KB · about ${Math.max(1, Math.round(bytes / BYTES_A_SECOND))} s`
+                ? `${slides.length} picture${slides.length === 1 ? "" : "s"} · ${joined ? "up to " : ""}${Math.ceil(bytes / 1024)} KB · about ${Math.max(1, Math.round(bytes / BYTES_A_SECOND))} s`
                 : "Getting pictures ready"
         }
         onPress={go}
@@ -232,7 +237,7 @@ function Editor({ today, searching }: { today: Date; searching: boolean }) {
           returnKeyType="done"
           accessibilityLabel="Name"
           selectionColor={t.go}
-          style={c.name}
+          style={s.input}
         />
         <T kind="label" soft>
           Change every
@@ -275,6 +280,7 @@ function Editor({ today, searching }: { today: Date; searching: boolean }) {
           <Button title="Add files" disabled={full} onPress={() => void pick("files")} style={s.grow} />
         </View>
         {hasGiphy ? <Button title="Search GIFs" disabled={full} onPress={() => page.set("search")} /> : null}
+        {drawn.length ? <Button title="Add a drawing" disabled={full} onPress={() => page.set("draw")} /> : null}
         <Button title="Add Christmas countdown" disabled={full || slides.some(isCountdown)} onPress={addCountdown} />
         <T kind="label" soft>
           Fit
@@ -312,7 +318,29 @@ function Editor({ today, searching }: { today: Date; searching: boolean }) {
       </View>
     </View>
   );
-  if (searching) {
+  if (where === "draw") {
+    return (
+      <View style={s.grow}>
+        <Back title="Add a drawing" onPress={() => stepBack()} />
+        <ScrollView contentContainerStyle={c.shows}>
+          <DrawingRows
+            open={(d) => {
+              try {
+                addDrawing(d.name || "Drawing", asGif(d));
+              } catch {
+                setProblem("The drawing could not be added. The phone may be full.");
+              }
+              stepBack();
+            }}
+          />
+          <T kind="small" soft style={s.pad}>
+            The slideshow gets a copy. If you change the drawing later, add it again.
+          </T>
+        </ScrollView>
+      </View>
+    );
+  }
+  if (where === "search") {
     return (
       <Gifs
         picked={giphyIds}
@@ -352,16 +380,6 @@ function Editor({ today, searching }: { today: Date; searching: boolean }) {
 }
 const c = StyleSheet.create({
   shows: { width: "100%", maxWidth: 640, alignSelf: "center" },
-  name: {
-    minHeight: 52,
-    borderRadius: 22,
-    paddingHorizontal: 18,
-    paddingVertical: 0,
-    backgroundColor: t.raised,
-    color: t.ink,
-    fontFamily: font.text,
-    fontSize: 17,
-  },
   actions: { flexDirection: "row", gap: 8 },
   panes: { flex: 1, flexDirection: "row" },
 });

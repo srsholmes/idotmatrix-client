@@ -1,4 +1,4 @@
-// In-app updates, from the LEGO MOCs app: the update server (apps/server) publishes
+// In-app updates: the update server (apps/server) publishes
 // its newest APK, and the app offers it when its versionCode is higher.
 
 /** The newest APK the server has (mobile/apps/server/data/latest.json). */

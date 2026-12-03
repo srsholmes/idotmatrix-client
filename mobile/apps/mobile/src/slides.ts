@@ -45,7 +45,7 @@ function load(): Show[] {
 export const shows = observable<Show[]>(load());
 /** The slideshow being edited. */
 export const show = observable<Show>(EMPTY);
-export const page = observable<"list" | "edit" | "search">("list");
+export const page = observable<"list" | "edit" | "search" | "draw">("list");
 
 export const isCountdown = (s: Slide) => !s.file && !s.giphy;
 export const slideUri = (s: Slide) => (s.file ? new File(dir, s.file).uri : null);
@@ -95,7 +95,7 @@ export function closeShow() {
 /** One step back inside the slideshow pages; false when already on the list. */
 export function stepBack(): boolean {
   const at = page.get();
-  if (at === "search") page.set("edit");
+  if (at === "search" || at === "draw") page.set("edit");
   else closeShow();
   return at !== "list";
 }
@@ -122,6 +122,15 @@ export async function addFiles(picked: readonly { name: string; uri: string }[])
     added.push({ id, name, file: id });
   }
   change({ slides: [...show.get().slides, ...added] });
+}
+
+export function addDrawing(name: string, gif: Uint8Array) {
+  if (!dir.exists) dir.create({ intermediates: true });
+  const id = newId();
+  const file = new File(dir, id);
+  file.create();
+  file.write(gif);
+  change({ slides: [...show.get().slides, { id, name, file: id }] });
 }
 
 /** Add a search result, or take it out again. */

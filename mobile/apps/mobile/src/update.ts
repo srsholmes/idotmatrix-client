@@ -7,7 +7,7 @@ import { saveSettings, settings } from "./settings";
 import { observable } from "./store";
 
 /**
- * In-app updates, from the LEGO MOCs app. The app asks the update server
+ * In-app updates. The app asks the update server
  * (apps/server) for its newest APK; Update downloads it and opens Android's
  * installer, which always asks before installing. Away from home nothing
  * answers and nothing shows.

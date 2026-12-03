@@ -14,9 +14,9 @@ half4 main(float2 p) {
   half3 led = max(image.eval(c).rgb, half3(0.075));
   return half4(mix(half3(0.039, 0.031, 0.027), led, half(lit)), 1.0);
 }`);
-const NEAREST = { filter: FilterMode.Nearest, mipmap: MipmapMode.None };
+export const NEAREST = { filter: FilterMode.Nearest, mipmap: MipmapMode.None };
 const LINEAR = { filter: FilterMode.Linear, mipmap: MipmapMode.None };
-const rgbaImage = (rgba: Uint8Array, size: number, alphaType = AlphaType.Opaque) =>
+export const rgbaImage = (rgba: Uint8Array, size: number, alphaType = AlphaType.Opaque) =>
   Skia.Image.MakeImage({ width: size, height: size, colorType: ColorType.RGBA_8888, alphaType }, Skia.Data.fromBytes(rgba), size * 4);
 
 /** The black surround of a large preview. */

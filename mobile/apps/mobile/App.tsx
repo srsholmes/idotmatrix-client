@@ -2,17 +2,20 @@ import { Outfit_400Regular } from "@expo-google-fonts/outfit/400Regular";
 import { Outfit_500Medium } from "@expo-google-fonts/outfit/500Medium";
 import { Outfit_600SemiBold } from "@expo-google-fonts/outfit/600SemiBold";
 import Feather from "@expo/vector-icons/Feather";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { AppState, BackHandler, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { VIRTUAL, disconnect, link, stopScan } from "./src/ble";
+import { drawPage, stepBackDraw } from "./src/drawings";
 import { cancel, job, lastSent, wantDisplay } from "./src/job";
 import { Panel } from "./src/Panel";
 import { Adjust } from "./src/screens/Adjust";
 import { Create, type Source } from "./src/screens/Create";
 import { Display } from "./src/screens/Display";
+import { Draw } from "./src/screens/Draw";
 import { Find } from "./src/screens/Find";
 import { Gifs } from "./src/screens/Gifs";
 import { Modes } from "./src/screens/Modes";
@@ -121,6 +124,7 @@ function Main() {
 
   const closeCreate = () => {
     closeShow();
+    stepBackDraw();
     setSource(null);
     setGifs(false);
   };
@@ -134,7 +138,8 @@ function Main() {
       else if (sending.kind !== "idle") job.set({ kind: "idle" });
       else if (finding) closeFind();
       else if (tab === "Create" && source) {
-        if (source.kind !== "slideshow" || !stepBack()) setSource(null);
+        const inside = source.kind === "slideshow" ? stepBack() : source.kind === "draw" && stepBackDraw();
+        if (!inside) setSource(null);
       } else if (tab === "Create" && gifs) setGifs(false);
       else if (tab === "Modes" && mode) setMode(null);
       else if (tab !== "Create") setTab("Create");
@@ -144,6 +149,7 @@ function Main() {
     return () => sub.remove();
   }, [sending.kind, finding, tab, source, gifs, mode]);
 
+  const drawing = useValue(drawPage) === "edit" && tab === "Create";
   const cover = sending.kind !== "idle" || finding;
   const nav = (
     <View accessibilityRole="tablist" style={tablet ? a.rail : a.bar}>
@@ -173,11 +179,12 @@ function Main() {
   );
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.wall }}>
-      <Strip />
+      {/* The drawing gets the whole screen. */}
+      {drawing && !cover ? null : <Strip />}
       {sending.kind !== "idle" ? <Sending state={sending} done={closeCreate} /> : finding ? <Find back={closeFind} /> : null}
       {/* Kept mounted underneath, so Adjust keeps its settings while a picture is sent. */}
       <View style={cover ? { display: "none" } : { flex: 1, flexDirection: tablet ? "row" : "column" }}>
-        {tablet ? nav : null}
+        {tablet && !drawing ? nav : null}
         <View style={s.grow}>
           {/* Kept under Adjust, so Back returns to the same results. */}
           {tab === "Create" && gifs ? (
@@ -188,6 +195,8 @@ function Main() {
           {tab === "Create" ? (
             source?.kind === "slideshow" ? (
               <Slideshow today={today} back={() => setSource(null)} />
+            ) : source?.kind === "draw" ? (
+              <Draw back={() => setSource(null)} />
             ) : source ? (
               <Adjust source={source} today={today} back={() => setSource(null)} />
             ) : gifs ? null : (
@@ -199,7 +208,7 @@ function Main() {
             <Display />
           )}
         </View>
-        {tablet ? null : nav}
+        {tablet || drawing ? null : nav}
       </View>
       {cover ? null : <UpdatePrompt />}
     </SafeAreaView>
@@ -207,7 +216,7 @@ function Main() {
 }
 
 export default function App() {
-  const [loaded, failed] = useFonts({ Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, ...Feather.font });
+  const [loaded, failed] = useFonts({ Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, ...Feather.font, ...MaterialCommunityIcons.font });
   if (!loaded && !failed) return null;
   return (
     <SafeAreaProvider>

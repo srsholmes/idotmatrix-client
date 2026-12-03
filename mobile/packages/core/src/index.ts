@@ -10,3 +10,4 @@ export * from "./upload.ts";
 export * from "./adjust.ts";
 export * from "./christmas.ts";
 export * from "./pixelText.ts";
+export * from "./draw.ts";
