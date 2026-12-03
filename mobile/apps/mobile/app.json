@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "iDotMatrix",
+    "slug": "idotmatrix",
+    "version": "0.8.0",
+    "scheme": "idotmatrix",
+    "orientation": "default",
+    "backgroundColor": "#14100D",
+    "userInterfaceStyle": "dark",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "com.srsholmes.idotmatrix",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.srsholmes.idotmatrix",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0B0C0C"
+      },
+      "permissions": ["REQUEST_INSTALL_PACKAGES"]
+    },
+    "plugins": [
+      [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": false,
+          "modes": [],
+          "neverForLocation": true,
+          "bluetoothAlwaysPermission": "The app uses Bluetooth to send pictures to your display."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "backgroundColor": "#14100D",
+          "imageWidth": 120,
+          "resizeMode": "contain"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose pictures to send to your display.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ]
+  }
+}
