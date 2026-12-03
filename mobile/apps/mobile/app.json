@@ -2,7 +2,7 @@
   "expo": {
     "name": "iDotMatrix",
     "slug": "idotmatrix",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "scheme": "idotmatrix",
     "orientation": "default",
     "backgroundColor": "#14100D",

@@ -7,6 +7,7 @@ import {
   resizeToSquare,
   type Adjust as Look,
   type Crop,
+  type DecodeOptions,
   type Frame,
   type Scaling,
 } from "@idm/core";
@@ -15,7 +16,8 @@ import { PanResponder, ScrollView, StyleSheet, View, useWindowDimensions } from 
 import { note } from "../ble";
 import { sendPicture } from "../job";
 import { LitPage, Panel } from "../Panel";
-import { readPicture } from "../pictures";
+import { fetchGif } from "../giphy";
+import { readGif, readPicture } from "../pictures";
 import { remember } from "../recents";
 import { settings } from "../settings";
 import { useValue } from "../store";
@@ -40,6 +42,8 @@ export function Adjust({ source, today, back }: { source: Exclude<Source, { kind
   const [frames, setFrames] = useState<Frame[] | null>(null);
   const [status, setStatus] = useState("Reading");
   const christmas = source.kind === "christmas";
+  // Downloaded once, however often the fit or crop changes.
+  const download = useRef<{ url: string; bytes: Uint8Array } | null>(null);
   const name = christmas ? "Christmas countdown" : source.name;
 
   useEffect(() => {
@@ -50,15 +54,17 @@ export function Adjust({ source, today, back }: { source: Exclude<Source, { kind
         const full = christmasFrames(today);
         return size === 64 ? full : full.map((f) => ({ ...f, rgba: resizeToSquare(f.rgba, 64, 64, size, "contain", "smooth") }));
       }
-      const r = await readPicture(source.uri, {
+      const how: DecodeOptions = {
         size,
         fit: fit === "contain" ? "contain" : "cover",
         scaling,
         crop: fit === "crop" ? crop : CENTRE,
         onProgress: (d, n) => !stale && setStatus(`Reading frame ${d} of ${n}`),
         isCancelled: () => stale,
-      });
-      return r.frames;
+      };
+      if (source.kind === "file") return (await readPicture(source.uri, how)).frames;
+      if (download.current?.url !== source.url) download.current = { url: source.url, bytes: await fetchGif(source.url) };
+      return readGif(download.current.bytes, how);
     };
     read().then(
       (f) => {
@@ -121,6 +127,7 @@ export function Adjust({ source, today, back }: { source: Exclude<Source, { kind
         </T>
       ) : null}
       <Button go title="Send" detail={detail} disabled={!ready} onPress={() => void go()} style={{ alignSelf: "stretch" }} />
+      {source.kind === "giphy" ? <T kind="small">Powered By GIPHY</T> : null}
     </View>
   );
   const choices = (

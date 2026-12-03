@@ -14,6 +14,7 @@ import { Adjust } from "./src/screens/Adjust";
 import { Create, type Source } from "./src/screens/Create";
 import { Display } from "./src/screens/Display";
 import { Find } from "./src/screens/Find";
+import { Gifs } from "./src/screens/Gifs";
 import { Modes } from "./src/screens/Modes";
 import { Sending } from "./src/screens/Sending";
 import { Slideshow } from "./src/screens/Slideshow";
@@ -96,6 +97,7 @@ function Main() {
   const finding = useValue(wantDisplay);
   const [tab, setTab] = useState<Tab>("Create");
   const [source, setSource] = useState<Source | null>(null);
+  const [gifs, setGifs] = useState(false);
   const [mode, setMode] = useState<string | null>(null);
 
   // The display takes one phone at a time, so let go when the app is put away. Send connects again.
@@ -116,6 +118,10 @@ function Main() {
     return () => sub.remove();
   }, []);
 
+  const closeCreate = () => {
+    setSource(null);
+    setGifs(false);
+  };
   const closeFind = () => {
     void stopScan();
     wantDisplay.set(false);
@@ -126,13 +132,14 @@ function Main() {
       else if (sending.kind !== "idle") job.set({ kind: "idle" });
       else if (finding) closeFind();
       else if (tab === "Create" && source) setSource(null);
+      else if (tab === "Create" && gifs) setGifs(false);
       else if (tab === "Modes" && mode) setMode(null);
       else if (tab !== "Create") setTab("Create");
       else return false;
       return true;
     });
     return () => sub.remove();
-  }, [sending.kind, finding, tab, source, mode]);
+  }, [sending.kind, finding, tab, source, gifs, mode]);
 
   const cover = sending.kind !== "idle" || finding;
   const nav = (
@@ -146,7 +153,7 @@ function Main() {
           onPress={() => {
             // Pressing the open tab goes back to its first page.
             if (tab === name) {
-              setSource(null);
+              closeCreate();
               setMode(null);
             }
             setTab(name);
@@ -164,18 +171,24 @@ function Main() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.wall }}>
       <Strip />
-      {sending.kind !== "idle" ? <Sending state={sending} done={() => setSource(null)} /> : finding ? <Find back={closeFind} /> : null}
+      {sending.kind !== "idle" ? <Sending state={sending} done={closeCreate} /> : finding ? <Find back={closeFind} /> : null}
       {/* Kept mounted underneath, so Adjust keeps its settings while a picture is sent. */}
       <View style={cover ? { display: "none" } : { flex: 1, flexDirection: tablet ? "row" : "column" }}>
         {tablet ? nav : null}
         <View style={s.grow}>
+          {/* Kept under Adjust, so Back returns to the same results. */}
+          {tab === "Create" && gifs ? (
+            <View style={source ? { display: "none" } : s.grow}>
+              <Gifs open={setSource} back={() => setGifs(false)} />
+            </View>
+          ) : null}
           {tab === "Create" ? (
             source?.kind === "slideshow" ? (
               <Slideshow today={today} back={() => setSource(null)} />
             ) : source ? (
               <Adjust source={source} today={today} back={() => setSource(null)} />
-            ) : (
-              <Create open={setSource} today={today} />
+            ) : gifs ? null : (
+              <Create open={setSource} search={() => setGifs(true)} today={today} />
             )
           ) : tab === "Modes" ? (
             <Modes mode={mode} setMode={setMode} />

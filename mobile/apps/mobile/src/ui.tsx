@@ -3,7 +3,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { PanResponder, Pressable, StyleSheet, Text, View, type StyleProp, type TextProps, type ViewStyle } from "react-native";
 import { font, theme as t } from "./theme";
 
-export type IconName = "arrow-left" | "arrow-up" | "check" | "chevron-right" | "monitor" | "plus-square" | "sliders" | "x";
+export type IconName = "arrow-left" | "arrow-up" | "check" | "chevron-right" | "monitor" | "plus-square" | "search" | "sliders" | "x";
 export const Icon = ({ name, size = 22, color = t.ink }: { name: IconName; size?: number; color?: string }) => (
   <Feather name={name} size={size} color={color} />
 );

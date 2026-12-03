@@ -23,6 +23,12 @@ function pixels(bytes: Uint8Array) {
   };
 }
 
+/** GIF bytes that are not a file, such as a search result. */
+export async function readGif(bytes: Uint8Array, o: DecodeOptions): Promise<Frame[]> {
+  if (sniff(bytes) !== "gif") throw new PictureError("This GIF could not be read.");
+  return decodeGif(bytes, o);
+}
+
 /** Any picture from the phone to display-size frames. Stills give one frame. */
 export async function readPicture(uri: string, o: DecodeOptions): Promise<{ bytes: number; frames: Frame[] }> {
   const bytes = await new File(uri).bytes();

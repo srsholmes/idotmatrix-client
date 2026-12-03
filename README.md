@@ -257,7 +257,7 @@ bun run tauri build
 
 ## Mobile App (React Native)
 
-Send pictures and GIFs to the display from an Android phone or tablet. It talks to the display directly over Bluetooth, with no account and no cloud. It lives in `mobile/`, its own Bun workspace, and shares no code with the desktop app.
+Send pictures and GIFs to the display from an Android phone or tablet. It talks to the display directly over Bluetooth, with no account and no cloud. Only the optional GIF search goes online, to GIPHY. It lives in `mobile/`, its own Bun workspace, and shares no code with the desktop app.
 
 | Create | Adjust and send | Slideshow |
 |---|---|---|
@@ -272,13 +272,14 @@ On a tablet, the preview and the controls sit side by side:
 ### What it does
 
 - **Photos and Files**: pick a PNG, JPG or GIF, see it as LEDs, then fit, fill or crop it. Smooth or pixel-art scaling, brightness, contrast, saturation and dithering.
+- **GIF search** (with your own free GIPHY key): GIFs and stickers, rated G. They go straight from GIPHY to the phone and aren't saved in the app, so they don't appear under Recent and can't be added to a slideshow.
 - **Slideshow**: up to 12 pictures and GIFs with a delay from 5 seconds to 5 minutes. Sending one replaces everything saved in the display's 12 slots. If your display doesn't change pictures by itself, choose "One long GIF".
 - **Christmas countdown**: today's tree and "N DAYS TO GO!". Send it again each day.
 - **Modes**: clock, effects, colour, countdown, stopwatch and scoreboard.
 - **Display**: power, brightness, panel size (16, 32 or 64), flip, freeze, speed, time and reset.
 - **Virtual display**: try the app without any hardware.
 
-Not built yet: GIF search, a pixel editor, scrolling text and the display password. So far it has been tested mostly on an Android emulator. Uploads have been confirmed on one real 64x64 display, but slideshow cycling hasn't. The iOS project settings are there, but the app has never been built for iPhone.
+Not built yet: a pixel editor, scrolling text and the display password. So far it has been tested mostly on an Android emulator. Uploads have been confirmed on one real 64x64 display, but slideshow cycling hasn't. The iOS project settings are there, but the app has never been built for iPhone.
 
 ### Build and install (Android)
 
@@ -313,7 +314,7 @@ The APK is signed with React Native's standard debug key, which is public. That 
 
 ### GIPHY key (optional)
 
-The app works without one. The key is for GIF search, which isn't built yet, so today it changes nothing.
+Needed for GIF search only. Without a key the app hides the search box and everything else works.
 
 1. Create a free key at [developers.giphy.com](https://developers.giphy.com/).
 2. Put it in a new file, `mobile/apps/mobile/.env`, which git ignores:
@@ -323,6 +324,8 @@ The app works without one. The key is for GIF search, which isn't built yet, so 
    ```
 
 3. Build the APK again. The key is read at build time.
+
+A new key allows 100 calls an hour. Each search, each tab change and each further page of results is one call.
 
 The key ends up inside the APK, where anyone who has the file can read it. Don't share an APK built with your key.
 

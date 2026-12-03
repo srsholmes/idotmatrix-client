@@ -5,14 +5,15 @@ import * as ImagePicker from "expo-image-picker";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Panel } from "../Panel";
+import { hasGiphy } from "../giphy";
 import { recents, sourceUri, thumbUri } from "../recents";
 import { useValue } from "../store";
 import { theme as t, useTablet } from "../theme";
-import { Row, T, s } from "../ui";
+import { Icon, Row, T, s } from "../ui";
 
-export type Source = { kind: "file"; name: string; uri: string } | { kind: "christmas" } | { kind: "slideshow" };
+export type Source = { kind: "file"; name: string; uri: string } | { kind: "giphy"; name: string; url: string } | { kind: "christmas" } | { kind: "slideshow" };
 
-export function Create({ open, today }: { open: (s: Source) => void; today: Date }) {
+export function Create({ open, search, today }: { open: (s: Source) => void; search: () => void; today: Date }) {
   const tablet = useTablet();
   const list = useValue(recents);
   const [problem, setProblem] = useState("");
@@ -38,6 +39,12 @@ export function Create({ open, today }: { open: (s: Source) => void; today: Date
       <T kind="title" accessibilityRole="header" style={c.title}>
         Create
       </T>
+      {hasGiphy ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Search GIFs" onPress={search} style={c.search}>
+          <Icon name="search" color={t.soft} />
+          <T soft>Search GIFs</T>
+        </Pressable>
+      ) : null}
       <View>
         <Row title="Photos" detail="GIFs and pictures from your gallery" onPress={() => void pick("photos")} />
         <Row title="Files" detail="GIF, PNG or JPG saved on this device" onPress={() => void pick("files")} />
@@ -101,6 +108,17 @@ export function Create({ open, today }: { open: (s: Source) => void; today: Date
 
 const c = StyleSheet.create({
   title: { paddingHorizontal: 16, paddingVertical: 12 },
+  search: {
+    minHeight: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginHorizontal: 16,
+    marginBottom: 12,
+    paddingHorizontal: 18,
+    borderRadius: 28,
+    backgroundColor: t.raised,
+  },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   tile: { width: 96, gap: 4 },
   thumb: { width: 96, height: 96, borderRadius: 22, backgroundColor: t.led },
