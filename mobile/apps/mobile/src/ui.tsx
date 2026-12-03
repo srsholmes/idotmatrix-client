@@ -8,12 +8,13 @@ export function T({ kind = "text", soft, color, style, ...rest }: TextProps & { 
   return <Text {...rest} style={[s[kind], { color: color ?? (soft ? t.soft : t.ink) }, style]} />;
 }
 
-export function Button({ title, detail, onPress, go, dark, disabled, style }: { title: string; detail?: string; onPress: () => void; go?: boolean; dark?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
+export function Button({ title, label, detail, onPress, go, dark, disabled, style }: { title: string; label?: string; detail?: string; onPress: () => void; go?: boolean; dark?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
   const color = go ? t.onGo : dark ? t.wall : t.ink;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}

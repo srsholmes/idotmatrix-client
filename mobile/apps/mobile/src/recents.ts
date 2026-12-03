@@ -31,7 +31,7 @@ export function remember(name: string, from: string, sent: Uint8Array) {
     const known = recents.get().find((r) => sourceUri(r) === from);
     const id = known?.id ?? String(Date.now());
     const entry: Recent = { id, name, source: `${id}.src`, thumb: `${id}-${Date.now()}.gif` };
-    if (!known) new File(from).copy(new File(dir, entry.source));
+    if (!known) new File(from).copySync(new File(dir, entry.source));
     const thumb = new File(dir, entry.thumb);
     thumb.create({ overwrite: true });
     thumb.write(sent);

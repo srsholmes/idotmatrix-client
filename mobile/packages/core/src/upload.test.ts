@@ -23,6 +23,11 @@ test("a slot only changes byte 15", () => {
   expect([...(saved ?? [])].filter((v, i) => v !== now?.[i]).length).toBe(1);
 });
 
+test("seconds go in bytes 13 and 14, little endian", () => {
+  const [p] = gifPayloads(big, 3, 300);
+  expect([...(p ?? [])].slice(13, 16)).toEqual([0x2c, 0x01, 3]);
+});
+
 test("write size follows the MTU", () => {
   expect([null, 23, 185, 512, 517].map(writeSize)).toEqual([20, 20, 182, 509, 509]);
   expect(splitWrites(new Uint8Array(1000), 509).map((w) => w.length)).toEqual([509, 491]);

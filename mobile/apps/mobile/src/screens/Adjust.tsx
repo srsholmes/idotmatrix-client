@@ -17,7 +17,7 @@ const BUDGET = 96 * 1024;
 const BYTES_A_SECOND = 12_500;
 type FitChoice = "contain" | "cover" | "crop";
 
-export function Adjust({ source, today, back }: { source: Source; today: Date; back: () => void }) {
+export function Adjust({ source, today, back }: { source: Exclude<Source, { kind: "slideshow" }>; today: Date; back: () => void }) {
   const t = useTheme();
   const tablet = useTablet();
   const window = useWindowDimensions();

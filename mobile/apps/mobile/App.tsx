@@ -14,6 +14,7 @@ import { Display } from "./src/screens/Display";
 import { Find } from "./src/screens/Find";
 import { Modes } from "./src/screens/Modes";
 import { Sending } from "./src/screens/Sending";
+import { Slideshow } from "./src/screens/Slideshow";
 import { settings } from "./src/settings";
 import { useValue } from "./src/store";
 import { useTablet, useTheme } from "./src/theme";
@@ -145,7 +146,7 @@ function Main() {
       <View style={cover ? { display: "none" } : { flex: 1, flexDirection: tablet ? "row" : "column" }}>
         {tablet ? nav : null}
         <View style={s.grow}>
-          {tab === "Create" ? source ? <Adjust source={source} today={today} back={() => setSource(null)} /> : <Create open={setSource} today={today} /> : tab === "Modes" ? <Modes mode={mode} setMode={setMode} /> : <Display />}
+          {tab === "Create" ? source?.kind === "slideshow" ? <Slideshow today={today} back={() => setSource(null)} /> : source ? <Adjust source={source} today={today} back={() => setSource(null)} /> : <Create open={setSource} today={today} /> : tab === "Modes" ? <Modes mode={mode} setMode={setMode} /> : <Display />}
         </View>
         {tablet ? null : nav}
       </View>

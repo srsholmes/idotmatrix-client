@@ -113,4 +113,5 @@ gstack CEO, design and eng reviews ran separately on 2026-12-02 (`autoplan` woul
 
 - 2026-12-02: plan and Claude Design screens approved. Phase 0 done on a 64x64 display: acks work as described (01 next, 03 done, 03 after the first chunk when the display already has the same data), 40 KB takes about 3.2 s. The power-on picture came back after the 12 slots were cleared; no command to change it is known.
 - 0.1.0: Create (Photos, Files, Christmas countdown, recents), Adjust and send, Modes, Display, Find, virtual display, phone and tablet, dark theme.
-- Not built: share sheet, GIF search, editor, text, slideshow, password, the design's icons.
+- 0.2.0: Slideshow. Up to 12 pictures or GIFs, one delay for all, sent to the display's slots (cycling not yet seen on a real display) or joined into one GIF.
+- Not built: share sheet, GIF search, editor, text, password, the design's icons.

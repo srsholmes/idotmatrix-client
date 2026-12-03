@@ -2,6 +2,7 @@ export * from "./bytes.ts";
 export * from "./color.ts";
 export * from "./commands.ts";
 export * from "./gif.ts";
+export * from "./slideshow.ts";
 export * from "./sniff.ts";
 export * from "./upload.ts";
 export * from "./adjust.ts";

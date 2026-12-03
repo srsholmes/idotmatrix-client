@@ -5,9 +5,10 @@ const HEADER_SIZE = 16;
 
 /** Header byte 15: 13 shows the picture now; 0 to 11 are slots the device is reported to keep and cycle through. */
 export const SHOW_NOW = 13;
+export const SLOTS = 12;
 
 /** GIF bytes as the device wants them: 4096-byte chunks, each behind a 16-byte header. Port of commands/gif.rs. */
-export function gifPayloads(gif: Uint8Array, slot = SHOW_NOW): Uint8Array[] {
+export function gifPayloads(gif: Uint8Array, slot = SHOW_NOW, seconds = 5): Uint8Array[] {
   const crc = crc32(gif);
   const out: Uint8Array[] = [];
   for (let at = 0; at < gif.length; at += CHUNK_SIZE) {
@@ -20,7 +21,7 @@ export function gifPayloads(gif: Uint8Array, slot = SHOW_NOW): Uint8Array[] {
     view.setUint32(5, gif.length, true);
     view.setUint32(9, crc, true);
     // Seconds on screen when cycling (little endian), then the slot.
-    p.set([5, 0, slot], 13);
+    p.set([seconds & 0xff, seconds >> 8, slot], 13);
     p.set(chunk, HEADER_SIZE);
     out.push(p);
   }
@@ -59,6 +60,8 @@ export interface UploadLink {
 export interface UploadOptions {
   /** See SHOW_NOW. */
   slot?: number;
+  /** How long a slot stays on screen while the display cycles. */
+  seconds?: number;
   /** Whether this connection has ever sent an ack: then silence means failure, not an old firmware. */
   acksSeen?: boolean;
   onAckSeen?: () => void;
@@ -74,7 +77,7 @@ type Event = GifAck | "lost" | "timeout";
 export async function uploadGif(link: UploadLink, gif: Uint8Array, options: UploadOptions = {}): Promise<UploadResult> {
   const sleep = options.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
   const ackTimeout = options.ackTimeoutMs ?? 5000;
-  const payloads = gifPayloads(gif, options.slot);
+  const payloads = gifPayloads(gif, options.slot, options.seconds);
   let acksSeen = options.acksSeen ?? false;
   let lost = false;
   let queue: GifAck[] = [];

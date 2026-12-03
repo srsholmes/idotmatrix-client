@@ -1,5 +1,5 @@
 import { ScrollView, View, useWindowDimensions } from "react-native";
-import { cancel, job, sendPicture, type Failure, type Job } from "../job";
+import { cancel, job, type Failure, type Job } from "../job";
 import { Panel } from "../Panel";
 import { useTablet, useTheme } from "../theme";
 import { Button, T, s } from "../ui";
@@ -28,7 +28,7 @@ export function Sending({ state, done }: { state: Exclude<Job, { kind: "idle" }>
         <T kind="title" accessibilityRole="header" accessibilityLiveRegion="polite">
           {title}
         </T>
-        <T soft>{picture.name}</T>
+        <T soft>{state.kind === "sending" && state.step ? `${state.step}: ${picture.name}` : picture.name}</T>
       </View>
       <View style={{ alignSelf: "center", opacity: state.kind === "failed" ? 0.4 : 1 }}>
         <Panel frames={picture.frames} size={picture.size} width={width} part={part} still={state.kind !== "sent"} label={picture.name} />
@@ -56,13 +56,13 @@ export function Sending({ state, done }: { state: Exclude<Job, { kind: "idle" }>
               done();
             }}
           />
-          <Button title="Back to Adjust" onPress={close} />
+          <Button title="Back" onPress={close} />
         </>
       ) : (
         <>
           <T>{FAILED[state.reason][1]}</T>
-          <Button go title="Send again" onPress={() => void sendPicture(picture)} />
-          <Button title="Back to Adjust" onPress={close} />
+          <Button go title="Send again" onPress={state.again} />
+          <Button title="Back" onPress={close} />
         </>
       )}
     </ScrollView>

@@ -10,7 +10,7 @@ import { useValue } from "../store";
 import { useTablet, useTheme } from "../theme";
 import { Row, T, s } from "../ui";
 
-export type Source = { kind: "file"; name: string; uri: string } | { kind: "christmas" };
+export type Source = { kind: "file"; name: string; uri: string } | { kind: "christmas" } | { kind: "slideshow" };
 
 export function Create({ open, today }: { open: (s: Source) => void; today: Date }) {
   const t = useTheme();
@@ -43,6 +43,7 @@ export function Create({ open, today }: { open: (s: Source) => void; today: Date
         <Row title="Photos" detail="GIFs and pictures from your gallery" onPress={() => void pick("photos")} />
         <Row title="Files" detail="GIF, PNG or JPG saved on this device" onPress={() => void pick("files")} />
         <Row title="Christmas countdown" detail={`Today: ${countdownText(today).toLowerCase()}`} left={<Panel frames={tree} size={64} width={48} still label="Christmas tree" />} onPress={() => open({ kind: "christmas" })} />
+        <Row title="Slideshow" detail="Several pictures or GIFs, one after another" onPress={() => open({ kind: "slideshow" })} />
       </View>
       {problem ? (
         <T color={t.bad} accessibilityLiveRegion="polite" style={s.pad}>
