@@ -279,7 +279,7 @@ On a tablet, the preview and the controls sit side by side:
 - **Display**: power, brightness, panel size (16, 32 or 64), flip, freeze, speed, time and reset.
 - **Virtual display**: try the app without any hardware.
 
-Not built yet: a pixel editor, scrolling text and the display password. So far it has been tested mostly on an Android emulator. Uploads have been confirmed on one real 64x64 display, but slideshow cycling hasn't. The iOS project settings are there, but the app has never been built for iPhone.
+Not built yet: a pixel editor, scrolling text and the display password. So far it has been tested mostly on an Android emulator. Uploads and slideshow cycling have been confirmed on one real 64x64 display. The iOS project settings are there, but the app has never been built for iPhone.
 
 ### Build and install (Android)
 
