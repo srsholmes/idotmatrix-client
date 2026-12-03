@@ -20,5 +20,7 @@ cat > "$PLIST" <<XML
 </dict></plist>
 XML
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+# A copy started by hand would keep the port.
+pkill -f "$HERE/server.ts" || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 echo "Installed $LABEL"
