@@ -31,6 +31,7 @@ p.add_argument("--png-dir", help="also save frames as PNGs here (preview, needs 
 p.add_argument("--gif", help="write one seamless looping GIF here and exit (needs Pillow)")
 p.add_argument("--loop", type=int, choices=(32, 64), default=64, help="frames per loop (32 = smaller GIF)")
 p.add_argument("--no-text", action="store_true", help="no MERRY CHRISTMAS / countdown captions")
+p.add_argument("--static-text", action="store_true", help="captions keep one color instead of flashing")
 p.add_argument("--date", type=datetime.date.fromisoformat, help="pretend today is YYYY-MM-DD")
 args = p.parse_args()
 if args.fps is None:
@@ -132,8 +133,9 @@ def render(n):
     for i, (x, y) in enumerate(lights):
         if wave(n, light_rate[i], light_phase[i]) > -0.2:
             put(f, x, y, light_color[i])
-    # Star: a plus shape that pulses between gold and white.
-    glow = (wave(n, 4) + 1) / 2
+    # Star: a plus shape that pulses between gold and white. Three steps only: every
+    # new color costs the display a packet, so a smooth gradient is too expensive.
+    glow = round((wave(n, 4) + 1) / 2 * 2) / 2
     star = tuple(int(a + (b - a) * glow) for a, b in zip((255, 180, 0), (255, 255, 200)))
     for dx, dy in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]:
         put(f, CX + dx, 11 + dy, star)
@@ -205,15 +207,19 @@ def today():
 def draw_captions(f, n):
     if args.no_text:
         return
-    # Both lines flash red / green together, changing every 8 frames. Gold joins in
-    # on Christmas Day. Both loop lengths are a multiple of 32, so GIFs stay seamless.
+    # Both lines flash red / green, changing every 8 frames. The countdown flips 4 frames
+    # after the title so a stream never has to repaint both lines in one frame. Gold
+    # joins in on Christmas Day. Both loop lengths are a multiple of 32, so GIFs stay seamless.
     if countdown_text(today()) == "IT'S TODAY!":
         colors = (CAPTION_GOLD, CAPTION_RED, CAPTION_GOLD, CAPTION_GREEN)
     else:
         colors = (CAPTION_RED, CAPTION_GREEN)
-    color = colors[n // 8 % len(colors)]
-    draw_text(f, "MERRY CHRISTMAS!", 1, color)
-    draw_text(f, countdown_text(today()), TEXT_ROW, ON_SNOW[color])
+    if args.static_text:
+        title_color, count_color = colors[0], colors[1]
+    else:
+        title_color, count_color = colors[n // 8 % len(colors)], colors[(n + 4) // 8 % len(colors)]
+    draw_text(f, "MERRY CHRISTMAS!", 1, title_color)
+    draw_text(f, countdown_text(today()), TEXT_ROW, ON_SNOW[count_color])
 
 
 def to_bytes(frame):

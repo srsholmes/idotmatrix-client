@@ -183,9 +183,10 @@ python3 scripts/stream-christmas.py --gif xmas.gif --flakes 45 --fps 6  # heavie
 |---|---|---|
 | `--gif PATH` | | Write a looping GIF instead of streaming |
 | `--loop 32\|64` | `64` | Frames per loop. 32 makes a smaller GIF |
-| `--fps N` | `5` streaming, `8` with `--gif` | Frame rate. Streaming is capped by the Bluetooth link, about 7 packets (~150ms) per frame |
+| `--fps N` | `5` streaming, `8` with `--gif` | Frame rate. A streamed frame costs about 6 packets (~135ms); the heaviest costs 9 (~195ms), so going above 5 can make the stream lag |
 | `--flakes N` | `28` | Number of snowflakes |
 | `--no-text` | | Plain tree with no captions |
+| `--static-text` | | Captions keep one color (red title, green countdown) instead of flashing. Cheaper to stream |
 | `--date YYYY-MM-DD` | today | Pretend it's another day (e.g. `2026-12-25` shows "IT'S TODAY!") |
 | `--seconds N` / `--frames N` | forever | Stop streaming after N seconds / frames |
 | `--png-dir DIR` | | Also save each frame as an upscaled PNG for previewing |
