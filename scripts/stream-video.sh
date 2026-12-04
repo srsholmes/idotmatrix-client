@@ -2,7 +2,7 @@
 # Play a video on an iDotMatrix display by streaming pixels.
 #
 #   ./scripts/stream-video.sh clip.mp4 [fps] [extra idm stream args...]
-#   ./scripts/stream-video.sh clip.mp4 6
+#   ./scripts/stream-video.sh clip.mp4 6 --batch 20
 #
 # Needs ffmpeg. Uses IDOTMATRIX_ADDRESS (or pass -a NAME after fps).
 # ffmpeg -re reads at real-time speed; idm drops frames it can't send in time.

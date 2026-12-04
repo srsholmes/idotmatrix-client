@@ -65,7 +65,7 @@ idm speed 128                    # Set animation speed (0-255)
 ```bash
 echo "px 10 20 00ff00 11 20 00ff00" | idm stream    # Text commands: px, fill, clear, frame, raw, sleep
 python3 scripts/stream-flurry.py | idm stream        # Sparkles + bouncing comet demo
-python3 scripts/stream-christmas.py | idm stream              # Christmas tree + "N DAYS TO GO!" countdown
+python3 scripts/stream-christmas.py | idm stream --batch 20   # Christmas tree + "N DAYS TO GO!" countdown
 ./scripts/stream-video.sh clip.mp4 8                 # Video via ffmpeg (--rawvideo mode)
 idm stream --batch 50 --delay-ms 20                  # Tune throughput: pixels per packet, delay
 ```
@@ -140,7 +140,7 @@ Helper scripts in `scripts/`. The stream scripts pipe into `idm stream`, which s
 
 ```bash
 python3 scripts/stream-flurry.py | idm stream
-python3 scripts/stream-flurry.py --seconds 10 --fps 15 | idm stream
+python3 scripts/stream-flurry.py --seconds 10 --fps 15 | idm stream --batch 20
 ```
 
 Options: `--seconds` (length of each phase, default 20), `--fps` (default 10), `--size` (default 64).
@@ -166,7 +166,7 @@ python3 scripts/stream-christmas.py --gif xmas.gif
 ./rust-cli/target/release/idm gif upload xmas.gif
 
 # 3b. Or stream it live and leave it running. The countdown rolls over at midnight.
-python3 scripts/stream-christmas.py | ./rust-cli/target/release/idm stream
+python3 scripts/stream-christmas.py | ./rust-cli/target/release/idm stream --batch 20
 ```
 
 If the GIF won't play, it may be too big for the display's memory. Use a 32-frame loop instead: `--gif xmas.gif --loop 32 --flakes 20`.
