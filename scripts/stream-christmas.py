@@ -3,7 +3,7 @@
 twinkling lights, a pulsing star, "MERRY CHRISTMAS!" across the top and a
 "N DAYS TO GO!" countdown along the bottom, both flashing red and green. No dependencies.
 
-    python3 scripts/stream-christmas.py | ./rust-cli/target/release/idm stream -a IDM-2E8006 --batch 20
+    python3 scripts/stream-christmas.py | ./rust-cli/target/release/idm stream -a IDM-2E8006
 
 Each tick renders a full 64x64 frame and emits it as a `raw` line; idm sends
 only the pixels that changed, so the static tree/ground cost nothing after the
@@ -23,7 +23,7 @@ import sys
 import time
 
 p = argparse.ArgumentParser()
-p.add_argument("--fps", type=float, default=8)
+p.add_argument("--fps", type=float, default=None, help="frame rate (default 5 streaming, 8 for --gif)")
 p.add_argument("--flakes", type=int, default=28)
 p.add_argument("--seconds", type=float, default=0, help="stop after N seconds (0 = forever)")
 p.add_argument("--frames", type=int, default=0, help="stop after N frames (0 = forever)")
@@ -33,6 +33,8 @@ p.add_argument("--loop", type=int, choices=(32, 64), default=64, help="frames pe
 p.add_argument("--no-text", action="store_true", help="no MERRY CHRISTMAS / countdown captions")
 p.add_argument("--date", type=datetime.date.fromisoformat, help="pretend today is YYYY-MM-DD")
 args = p.parse_args()
+if args.fps is None:
+    args.fps = 8 if args.gif else 5
 
 S = 64
 SKY = (4, 6, 22)

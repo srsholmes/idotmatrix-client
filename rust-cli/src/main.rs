@@ -157,7 +157,7 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             let opts = StreamOpts {
                 size: size as u32,
                 delay_ms,
-                batch: batch.clamp(1, 50),
+                batch: batch.clamp(1, 250),
                 fps: if fps > 0.0 { fps } else { 10.0 },
             };
             let mut t = connect(&cli.address, json).await?;
@@ -273,14 +273,17 @@ async fn send_pixels(
     pixels: &[(u8, u8, [u8; 3])],
     opts: &StreamOpts,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    for group in pixels.chunks(opts.batch) {
-        let buf: Vec<u8> = group
-            .iter()
-            .flat_map(|&(x, y, [r, g, b])| graffiti::set_pixel(x, y, Color::new(r, g, b)))
-            .collect();
-        t.write_fast(&buf).await?;
-        if opts.delay_ms > 0 {
-            sleep(Duration::from_millis(opts.delay_ms)).await;
+    let mut by_color: std::collections::BTreeMap<[u8; 3], Vec<(u8, u8)>> = Default::default();
+    for &(x, y, rgb) in pixels {
+        by_color.entry(rgb).or_default().push((x, y));
+    }
+    for (rgb, coords) in by_color {
+        for group in coords.chunks(opts.batch) {
+            let buf = graffiti::set_pixels(Color::new(rgb[0], rgb[1], rgb[2]), group);
+            t.write_fast(&buf).await?;
+            if opts.delay_ms > 0 {
+                sleep(Duration::from_millis(opts.delay_ms)).await;
+            }
         }
     }
     Ok(())
