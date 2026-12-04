@@ -177,13 +177,14 @@ More examples:
 python3 scripts/stream-christmas.py --gif tree.gif --no-text          # plain tree, no captions
 python3 scripts/stream-christmas.py --gif xmas.gif --date 2026-12-25  # Christmas Day: "IT'S TODAY!"
 python3 scripts/stream-christmas.py --gif xmas.gif --flakes 45 --fps 6  # heavier, slower snow
+python3 scripts/stream-christmas.py --gif xmas.gif --loop 128             # 128 frames at 16 fps, smoother
 ```
 
 | Option | Default | Description |
 |---|---|---|
 | `--gif PATH` | | Write a looping GIF instead of streaming |
-| `--loop 32\|64` | `64` | Frames per loop. 32 makes a smaller GIF |
-| `--fps N` | `5` streaming, `8` with `--gif` | Frame rate. A streamed frame costs about 6 packets (~135ms); the heaviest costs 9 (~195ms), so going above 5 can make the stream lag |
+| `--loop 32\|64\|128` | `64` | Frames per loop. 32 makes a smaller GIF. 128 is longer and smoother (about 78KB uploaded) and defaults to 16 fps. The snow keeps the same real-time speed as the 64-frame loop |
+| `--fps N` | `5` streaming, `8` with `--gif`, `16` with `--gif --loop 128` | Frame rate. A streamed frame costs about 6 packets (~135ms); the heaviest costs 9 (~195ms), so going above 5 can make the stream lag |
 | `--flakes N` | `28` | Number of snowflakes |
 | `--no-text` | | Plain tree with no captions |
 | `--static-text` | | Captions keep one color (red title, green countdown) instead of flashing. Cheaper to stream |
