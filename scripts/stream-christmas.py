@@ -3,7 +3,7 @@
 twinkling lights, a pulsing star, "MERRY CHRISTMAS!" across the top and a
 "N DAYS TO GO!" countdown along the bottom, both flashing red and green. No dependencies.
 
-    python3 scripts/stream-christmas.py | ./rust-cli/target/release/idm stream -a IDM-2E8006 --batch 20
+    python3 scripts/stream-christmas.py | ./rust-cli/target/release/idm stream -a IDM-2E8006
 
 Each tick renders a full 64x64 frame and emits it as a `raw` line; idm sends
 only the pixels that changed, so the static tree/ground cost nothing after the
@@ -23,16 +23,20 @@ import sys
 import time
 
 p = argparse.ArgumentParser()
-p.add_argument("--fps", type=float, default=8)
+p.add_argument("--fps", type=float, default=None, help="frame rate (default 5 streaming; 8 for --gif, 16 with --loop 128)")
 p.add_argument("--flakes", type=int, default=28)
 p.add_argument("--seconds", type=float, default=0, help="stop after N seconds (0 = forever)")
 p.add_argument("--frames", type=int, default=0, help="stop after N frames (0 = forever)")
 p.add_argument("--png-dir", help="also save frames as PNGs here (preview, needs Pillow)")
 p.add_argument("--gif", help="write one seamless looping GIF here and exit (needs Pillow)")
-p.add_argument("--loop", type=int, choices=(32, 64), default=64, help="frames per loop (32 = smaller GIF)")
+p.add_argument("--loop", type=int, choices=(32, 64, 128), default=64,
+               help="frames per loop (32 = smaller GIF, 128 = longer and smoother, defaults to 16 fps)")
 p.add_argument("--no-text", action="store_true", help="no MERRY CHRISTMAS / countdown captions")
+p.add_argument("--static-text", action="store_true", help="captions keep one color instead of flashing")
 p.add_argument("--date", type=datetime.date.fromisoformat, help="pretend today is YYYY-MM-DD")
 args = p.parse_args()
+if args.fps is None:
+    args.fps = (16 if args.loop == 128 else 8) if args.gif else 5
 
 S = 64
 SKY = (4, 6, 22)
@@ -109,8 +113,9 @@ light_phase = [rng.random() * math.tau for _ in lights]
 light_color = [rng.choice(LIGHT_COLORS) for _ in lights]
 
 # Everything below repeats every LOOP frames, so --gif loops seamlessly and the
-# stream can run forever. Flakes fall 1 or 2 px/frame and wrap after S rows;
-# LOOP=64 (or 32 with 2 px/frame flakes) returns each one exactly to its start.
+# stream can run forever. A flake falls a whole number of screen heights per loop
+# (1 or 2 laps, 1 lap only at LOOP=32), so each one returns exactly to its start.
+# That makes the speed S * laps / LOOP px/frame: 1 or 2 at LOOP=64, 0.5 or 1 at 128.
 LOOP = args.loop
 
 
@@ -119,7 +124,7 @@ def wave(n, cycles, phase=0.0):
     return math.sin(math.tau * cycles * n / LOOP + phase)
 
 
-flakes = [(rng.randrange(S), rng.randrange(S), rng.choice((1, 1, 2) if LOOP == 64 else (2,)), rng.uniform(0, math.tau))
+flakes = [(rng.randrange(S), rng.randrange(S), rng.choice((1, 1, 2) if LOOP > 32 else (1,)) * S / LOOP, rng.uniform(0, math.tau))
           for _ in range(args.flakes)]
 light_rate = [rng.choice((2, 3, 4)) for _ in lights]
 
@@ -130,8 +135,9 @@ def render(n):
     for i, (x, y) in enumerate(lights):
         if wave(n, light_rate[i], light_phase[i]) > -0.2:
             put(f, x, y, light_color[i])
-    # Star: a plus shape that pulses between gold and white.
-    glow = (wave(n, 4) + 1) / 2
+    # Star: a plus shape that pulses between gold and white. Three steps only: every
+    # new color costs the display a packet, so a smooth gradient is too expensive.
+    glow = round((wave(n, 4) + 1) / 2 * 2) / 2
     star = tuple(int(a + (b - a) * glow) for a, b in zip((255, 180, 0), (255, 255, 200)))
     for dx, dy in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]:
         put(f, CX + dx, 11 + dy, star)
@@ -141,7 +147,7 @@ def render(n):
     # Snow: falls with a little side-to-side drift, hidden once below the snow line.
     for x0, y0, v, ph in flakes:
         x = round(x0 + wave(n, 2, ph) * 1.2) % S
-        y = (y0 + v * n) % S
+        y = int(y0 + v * n) % S
         top_clear = 0 if args.no_text else 7  # keep flakes out of the caption rows
         if top_clear <= y < ground_top[x]:
             put(f, x, y, SNOW)
@@ -203,15 +209,21 @@ def today():
 def draw_captions(f, n):
     if args.no_text:
         return
-    # Both lines flash red / green together, changing every 8 frames. Gold joins in
-    # on Christmas Day. Both loop lengths are a multiple of 32, so GIFs stay seamless.
+    # Both lines flash red / green, changing every FLIP frames (a second, or half a second
+    # at 16 fps). The countdown flips half a period after the title so a stream never has
+    # to repaint both lines in one frame. Gold joins in on Christmas Day. LOOP is always
+    # 8 flips (or 4 at LOOP=32), a multiple of the color count, so GIFs stay seamless.
+    flip = 16 if LOOP == 128 else 8
     if countdown_text(today()) == "IT'S TODAY!":
         colors = (CAPTION_GOLD, CAPTION_RED, CAPTION_GOLD, CAPTION_GREEN)
     else:
         colors = (CAPTION_RED, CAPTION_GREEN)
-    color = colors[n // 8 % len(colors)]
-    draw_text(f, "MERRY CHRISTMAS!", 1, color)
-    draw_text(f, countdown_text(today()), TEXT_ROW, ON_SNOW[color])
+    if args.static_text:
+        title_color, count_color = colors[0], colors[1]
+    else:
+        title_color, count_color = colors[n // flip % len(colors)], colors[(n + flip // 2) // flip % len(colors)]
+    draw_text(f, "MERRY CHRISTMAS!", 1, title_color)
+    draw_text(f, countdown_text(today()), TEXT_ROW, ON_SNOW[count_color])
 
 
 def to_bytes(frame):

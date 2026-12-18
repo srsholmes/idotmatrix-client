@@ -108,10 +108,10 @@ pub enum Commands {
         #[arg(short, long, default_value_t = 64)]
         size: u8,
         /// Delay after each BLE write in milliseconds (raise if pixels get dropped)
-        #[arg(long, default_value_t = 10)]
+        #[arg(long, default_value_t = 20)]
         delay_ms: u64,
-        /// Pixel packets per BLE write (1-50). Higher is much faster if the device accepts it
-        #[arg(long, default_value_t = 1)]
+        /// Max pixels per packet (1-250). Pixels of one color share a packet
+        #[arg(long, default_value_t = 50)]
         batch: usize,
         /// Don't switch the device into DIY drawing mode first
         #[arg(long)]
