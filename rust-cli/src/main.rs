@@ -173,6 +173,15 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
             safe_disconnect(&mut t).await;
             result
         }
+        Commands::ClearSlots => {
+            let mut t = connect(&cli.address, json).await?;
+            t.write(&common::clear_slots(), false).await?;
+            // The mobile app also waits before its next write; the display answers within 100 ms.
+            sleep(Duration::from_millis(500)).await;
+            msg(json, "Saved slots cleared");
+            safe_disconnect(&mut t).await;
+            Ok(())
+        }
         Commands::Reset => {
             let mut t = connect(&cli.address, json).await?;
             for packet in common::reset() {
@@ -624,7 +633,7 @@ async fn cmd_gif(
     json: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     match action {
-        GifAction::Upload { source, size, raw } => {
+        GifAction::Upload { source, size, raw, slot } => {
             let data = load_source(&source, json).await?;
             let gif_data = if raw {
                 data
@@ -637,12 +646,17 @@ async fn cmd_gif(
                 imaging::resize::resize_gif(&data, size as u32)?
             };
 
-            let payloads = gif::create_gif_payloads(&gif_data);
+            let payloads = gif::create_gif_payloads_for_slot(&gif_data, slot.unwrap_or(gif::SHOW_NOW));
             if !json {
+                let target = match slot {
+                    Some(n) => format!("saving in slot {}", n),
+                    None => "showing now, not saved".to_string(),
+                };
                 println!(
-                    "Uploading GIF ({} bytes, {} chunks)...",
+                    "Uploading GIF ({} bytes, {} chunks, {})...",
                     gif_data.len(),
-                    payloads.len()
+                    payloads.len(),
+                    target
                 );
             }
 

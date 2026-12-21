@@ -47,6 +47,12 @@ pub fn set_password(password: u32) -> Vec<u8> {
     vec![8, 0, 4, 2, 1, high, mid, low]
 }
 
+/// Empties the display's 12 saved slots (0-11). The mobile app sends this before it
+/// saves a slideshow.
+pub fn clear_slots() -> Vec<u8> {
+    vec![17, 0, 2, 1, 12, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+}
+
 pub fn reset() -> Vec<Vec<u8>> {
     vec![
         vec![0x04, 0x00, 0x03, 0x80],
@@ -61,6 +67,15 @@ mod tests {
     #[test]
     fn test_freeze_screen() {
         assert_eq!(freeze_screen(), vec![4, 0, 3, 0]);
+    }
+
+    #[test]
+    fn test_clear_slots() {
+        let p = clear_slots();
+        assert_eq!(p.len(), 17);
+        assert_eq!(p[0] as usize, p.len());
+        assert_eq!(&p[..5], &[17, 0, 2, 1, 12]);
+        assert_eq!(&p[5..], &(0..12).collect::<Vec<u8>>()[..]);
     }
 
     #[test]
