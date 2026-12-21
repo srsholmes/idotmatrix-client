@@ -76,6 +76,17 @@ idm gif upload examples/gifs/christmas-tree.gif        # 64x64, 64-frame seamles
 idm gif upload examples/gifs/christmas-tree-small.gif  # 32 frames, smaller upload
 ```
 
+**Saved GIF slots**
+```bash
+idm gif upload xmas.gif                 # Show the GIF now. It is not saved
+idm clear-slots                         # Erase all 12 saved slots
+idm gif upload xmas.gif --slot 0        # Save the GIF in slot 0 (0-11)
+```
+
+The display has 12 saved slots and cycles through them. Without `--slot`, a GIF shows now and is not saved. After a reconnect, the display shows its saved pictures again.
+
+`--slot N` saves the GIF in slot N and replaces the picture that was there. `idm clear-slots` erases all 12 slots, including pictures saved by the official app. Both commands ask no question first.
+
 **Clock & Timers**
 ```bash
 idm clock set --style 3 --color ff0000   # Set clock mode
@@ -246,7 +257,7 @@ bun run tauri build
 - Screen controls (on/off, brightness, flip, freeze)
 - Fullscreen color picker
 - Image upload with pixelated preview at device resolution
-- Animated GIF upload with preview
+- Animated GIF upload with preview, and saving to the display's 12 slots
 - Multi-image carousel with configurable delay
 - Pixel art canvas editor (16x16, 32x32, 64x64 grids)
 - Clock mode with style, color, and format options

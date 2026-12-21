@@ -127,6 +127,9 @@ pub enum Commands {
     /// Reset device to defaults
     Reset,
 
+    /// Erase all 12 saved GIF slots, including pictures saved by the official app
+    ClearSlots,
+
     /// Create animated GIF from multiple images
     Carousel {
         #[command(subcommand)]
@@ -246,6 +249,9 @@ pub enum GifAction {
         /// Skip resize, send raw
         #[arg(long)]
         raw: bool,
+        /// Save the GIF in this display slot (0-11) so it survives a reconnect. Overwrites that slot. Without it, the GIF shows now and is not kept
+        #[arg(long, value_parser = clap::value_parser!(u8).range(0..=11))]
+        slot: Option<u8>,
     },
     /// Preview resized GIF locally
     Preview {
